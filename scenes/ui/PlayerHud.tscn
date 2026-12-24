@@ -1,0 +1,115 @@
+[gd_scene format=3 uid="uid://cakhtjilr0oj1"]
+
+[ext_resource type="Script" uid="uid://c0ra2kqcjhu4a" path="res://scripts/ui/player_hud.gd" id="1_hud"]
+
+[node name="PlayerHud" type="PanelContainer" unique_id=883029312]
+script = ExtResource("1_hud")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1697805417]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="Layout" type="VBoxContainer" parent="Margin" unique_id=1199869445]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/Layout" unique_id=625063993]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameLabel" type="Label" parent="Margin/Layout/TopRow" unique_id=1795732714]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "بازیکن"
+
+[node name="RoundsLabel" type="Label" parent="Margin/Layout/TopRow" unique_id=1682438750]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 18
+text = "برد راند: ۰"
+
+[node name="StatusLabel" type="Label" parent="Margin/Layout" unique_id=1956937510]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.702, 0.278, 1)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="HpRow" type="HBoxContainer" parent="Margin/Layout" unique_id=2095848055]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HpBar" type="ProgressBar" parent="Margin/Layout/HpRow" unique_id=1571088120]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 20.0
+value = 20.0
+show_percentage = false
+
+[node name="HpLabel" type="Label" parent="Margin/Layout/HpRow" unique_id=1605179812]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "۲۰ از ۲۰"
+horizontal_alignment = 2
+
+[node name="StatsRow" type="HBoxContainer" parent="Margin/Layout" unique_id=2109908796]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="EnergyLabel" type="Label" parent="Margin/Layout/StatsRow" unique_id=1782359926]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.702, 0.278, 1)
+theme_override_font_sizes/font_size = 20
+text = "انرژی: ۰ از ۳"
+
+[node name="HandLabel" type="Label" parent="Margin/Layout/StatsRow" unique_id=718559828]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+text = "دست: ۰ کارت"
+
+[node name="AmmoLabel" type="Label" parent="Margin/Layout/StatsRow" unique_id=1081305896]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.898, 0.325, 0.294, 1)
+theme_override_font_sizes/font_size = 20
+text = "خشاب: ۳"
+
+[node name="ShieldLabel" type="Label" parent="Margin/Layout/StatsRow" unique_id=2123625336]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.62, 0.91, 1)
+theme_override_font_sizes/font_size = 20
+text = "سپر: ۰"
+
+[node name="WeaponLabel" type="Label" parent="Margin/Layout" unique_id=489933606]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 16
+text = "سلاح: سالم"
+
+[node name="EquipmentLabel" type="Label" parent="Margin/Layout" unique_id=1868318173]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3

@@ -1,0 +1,8 @@
+.godot/
+*.tmp
+.freebuff/
+.agents/
+addons/
+tools/
+gdd.md
+TASKS.md

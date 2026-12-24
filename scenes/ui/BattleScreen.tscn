@@ -1,0 +1,418 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/battle_screen.gd" id="1_battle"]
+[ext_resource type="PackedScene" path="res://scenes/ui/PlayerHud.tscn" id="2_hud"]
+
+[node name="BattleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_battle")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0588, 0.0784, 0.125, 1)
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="Layout" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RoundLabel" type="Label" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "راند ۱ از ۳"
+vertical_alignment = 1
+
+[node name="TurnLabel" type="Label" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "نوبت ۱"
+vertical_alignment = 1
+
+[node name="BackButton" type="Button" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "منو"
+
+[node name="SurrenderButton" type="Button" parent="SafeArea/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "تسلیم"
+
+[node name="OpponentHud" parent="SafeArea/Layout" instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CenterPanel" type="PanelContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="SafeArea/Layout/CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="CenterLayout" type="VBoxContainer" parent="SafeArea/Layout/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="EventPanel" type="PanelContainer" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+layout_mode = 2
+
+[node name="EventMargin" type="MarginContainer" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout/EventPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="EventLayout" type="VBoxContainer" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout/EventPanel/EventMargin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="EventTitle" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout/EventPanel/EventMargin/EventLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.702, 0.278, 1)
+theme_override_font_sizes/font_size = 18
+text = "رویداد محیطی: —"
+
+[node name="EventText" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout/EventPanel/EventMargin/EventLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 14
+text = ""
+autowrap_mode = 3
+
+[node name="PhaseLabel" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.702, 0.278, 1)
+theme_override_font_sizes/font_size = 22
+text = "فاز: —"
+horizontal_alignment = 1
+
+[node name="PressureLabel" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 15
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LogTitle" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 16
+text = "گزارش نبرد"
+
+[node name="LogScroll" type="ScrollContainer" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="LogList" type="VBoxContainer" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout/LogScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="StatusLabel" type="Label" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 16
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="NextRoundButton" type="Button" parent="SafeArea/Layout/CenterPanel/Margin/CenterLayout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(300, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 20
+text = "راند بعدی"
+
+[node name="ActiveHud" parent="SafeArea/Layout" instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HandTitle" type="Label" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
+theme_override_font_sizes/font_size = 16
+text = "دست"
+
+[node name="HandScroll" type="ScrollContainer" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 246)
+layout_mode = 2
+vertical_scroll_mode = 0
+
+[node name="HandRow" type="HBoxContainer" parent="SafeArea/Layout/HandScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EndTurnButton" type="Button" parent="SafeArea/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "پایان نوبت"
+
+[node name="ReactionOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="ReactionOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.68)
+
+[node name="Center" type="CenterContainer" parent="ReactionOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ReactionPanel" type="PanelContainer" parent="ReactionOverlay/Center"]
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="ReactionOverlay/Center/ReactionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="ReactionOverlay/Center/ReactionPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ReactionTitle" type="Label" parent="ReactionOverlay/Center/ReactionPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "پنجره واکنش"
+horizontal_alignment = 1
+
+[node name="ReactionInfo" type="Label" parent="ReactionOverlay/Center/ReactionPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ReactionTimer" type="Label" parent="ReactionOverlay/Center/ReactionPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.702, 0.278, 1)
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 1
+
+[node name="ReactionButtons" type="VBoxContainer" parent="ReactionOverlay/Center/ReactionPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PassReactionButton" type="Button" parent="ReactionOverlay/Center/ReactionPanel/Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "واکنش نمی‌دهم"
+
+[node name="TargetOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="TargetOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.68)
+
+[node name="Center" type="CenterContainer" parent="TargetOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TargetPanel" type="PanelContainer" parent="TargetOverlay/Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="TargetOverlay/Center/TargetPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="TargetOverlay/Center/TargetPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TargetTitle" type="Label" parent="TargetOverlay/Center/TargetPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "انتخاب هدف"
+horizontal_alignment = 1
+
+[node name="TargetInfo" type="Label" parent="TargetOverlay/Center/TargetPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="TargetList" type="VBoxContainer" parent="TargetOverlay/Center/TargetPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CancelTargetButton" type="Button" parent="TargetOverlay/Center/TargetPanel/Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "بی‌خیال"
+
+[node name="IntelOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="IntelOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.68)
+
+[node name="Center" type="CenterContainer" parent="IntelOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="IntelPanel" type="PanelContainer" parent="IntelOverlay/Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="IntelOverlay/Center/IntelPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="IntelOverlay/Center/IntelPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="IntelTitle" type="Label" parent="IntelOverlay/Center/IntelPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.62, 0.91, 1)
+theme_override_font_sizes/font_size = 24
+text = "اطلاعات کشف‌شده"
+horizontal_alignment = 1
+
+[node name="IntelText" type="Label" parent="IntelOverlay/Center/IntelPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CloseIntelButton" type="Button" parent="IntelOverlay/Center/IntelPanel/Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "بستن"
