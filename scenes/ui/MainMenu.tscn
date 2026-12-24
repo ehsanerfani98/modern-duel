@@ -1,9 +1,9 @@
-[gd_scene format=3 uid="uid://dl73qepco3qpl"]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://bq1ih6mvji8xe" path="res://scripts/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/CardView.tscn" id="2_card"]
 
-[node name="MainMenu" type="Control" unique_id=943080833]
+[node name="MainMenu" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,7 +12,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="." unique_id=1269679129]
+[node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,70 +20,139 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.0588, 0.0784, 0.125, 1)
+color = Color(0.02, 0.035, 0.07, 1)
 
-[node name="SafeArea" type="MarginContainer" parent="." unique_id=1559098037]
+[node name="AmbientBlue" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 8.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.85, 1, 0.42)
+
+[node name="AmbientRed" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.29, 0.41, 0.42)
+
+[node name="SafeArea" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 48
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 48
+theme_override_constants/margin_left = 64
+theme_override_constants/margin_top = 38
+theme_override_constants/margin_right = 64
+theme_override_constants/margin_bottom = 32
 
-[node name="Layout" type="VBoxContainer" parent="SafeArea" unique_id=1272380217]
+[node name="Layout" type="HBoxContainer" parent="SafeArea"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 48
 alignment = 1
 
-[node name="Title" type="Label" parent="SafeArea/Layout" unique_id=205740647]
+[node name="LeftColumn" type="VBoxContainer" parent="SafeArea/Layout"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 60
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Kicker" type="Label" parent="SafeArea/Layout/LeftColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "TACTICAL CARD DUEL  /  NEON PROTOCOL"
+
+[node name="Title" type="Label" parent="SafeArea/Layout/LeftColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 72
 text = "Modern Duel"
-horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="SafeArea/Layout" unique_id=1701641686]
+[node name="Subtitle" type="Label" parent="SafeArea/Layout/LeftColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
-theme_override_font_sizes/font_size = 24
-text = "Tactical Card Duel"
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 0.82, 0.4, 1)
+theme_override_font_sizes/font_size = 28
+text = "دوئل تاکتیکی مدرن"
 
-[node name="PreviewCard" parent="SafeArea/Layout" unique_id=1193226294 instance=ExtResource("2_card")]
+[node name="Tagline" type="Label" parent="SafeArea/Layout/LeftColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 18
+text = "دو مأمور در میدان؛ کارت‌ها ابزار عملیاتی تو هستند. هدف بگیر، واکنش بده و دوئل را ببر."
+autowrap_mode = 3
+
+[node name="Spacer" type="Control" parent="SafeArea/Layout/LeftColumn"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StartButton" type="Button" parent="SafeArea/Layout/LeftColumn"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(430, 74)
 layout_mode = 2
-size_flags_horizontal = 4
-
-[node name="StartButton" type="Button" parent="SafeArea/Layout" unique_id=790479844]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 88)
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 32
+size_flags_horizontal = 0
+theme_override_font_sizes/font_size = 27
 text = "بازی دو نفره (محلی)"
 
-[node name="VsAiButton" type="Button" parent="SafeArea/Layout" unique_id=790479845]
+[node name="VsAiButton" type="Button" parent="SafeArea/Layout/LeftColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 88)
+custom_minimum_size = Vector2(430, 74)
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 30
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(1, 0.9, 0.62, 1)
+theme_override_font_sizes/font_size = 27
 text = "بازی با هوش مصنوعی"
 
-[node name="QuitButton" type="Button" parent="SafeArea/Layout" unique_id=55369502]
+[node name="QuitButton" type="Button" parent="SafeArea/Layout/LeftColumn"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 72)
+custom_minimum_size = Vector2(220, 50)
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 26
+size_flags_horizontal = 0
+theme_override_font_sizes/font_size = 20
 text = "خروج"
 
-[node name="Version" type="Label" parent="SafeArea/Layout" unique_id=1362709009]
+[node name="Version" type="Label" parent="SafeArea/Layout/LeftColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.545, 0.596, 0.678, 1)
-theme_override_font_sizes/font_size = 18
-text = "نسخه ۰.۱ — فاز ۱۱: هوش مصنوعی ساده"
+theme_override_colors/font_color = Color(0.48, 0.61, 0.75, 1)
+theme_override_font_sizes/font_size = 15
+text = "نسخه ۱.۰ — عملیات تاکتیکی پرتره‌گردان"
+
+[node name="RightColumn" type="CenterContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Showcase" type="VBoxContainer" parent="SafeArea/Layout/RightColumn"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="PreviewHint" type="Label" parent="SafeArea/Layout/RightColumn/Showcase"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 16
+text = "ابزار عملیاتی نمونه — شلیک هدفمند"
+horizontal_alignment = 1
+
+[node name="PreviewCard" parent="SafeArea/Layout/RightColumn/Showcase" instance=ExtResource("2_card")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="PreviewFooter" type="Label" parent="SafeArea/Layout/RightColumn/Showcase"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.85, 1, 0.9)
+theme_override_font_sizes/font_size = 15
+text = "شلیک تقویت‌شده • نیازمند هدف نشانه‌گذاری‌شده"
 horizontal_alignment = 1

@@ -117,11 +117,28 @@ jobs:
           set -euo pipefail
           "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --import
 
+      - name: Verify presentation asset pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          effect_count="$(find scripts/effects -maxdepth 1 -name '*.gd' | wc -l)"
+          audio_count="$(find effects-audio -maxdepth 1 -name '*.mp3' | wc -l)"
+          test "${effect_count}" -eq 30
+          test "${audio_count}" -eq 16
+          test -f scripts/vfx/effect_registry.gd
+          test -f scripts/vfx/base_vfx.gd
+          test -f scripts/vfx/vfx_backdrop.gd
+          test -f scripts/vfx/arena_marker.gd
+          test -f scripts/ui/camera_shaker.gd
+          test -f scripts/ui/sfx_director.gd
+          test -f back-music/kaazoom-the-piper-full-version-medieval-rpg-g-638392.mp3
+          echo "OK: ${effect_count} vfx-2d effects, ${audio_count} supplied audio clips, camera rig and SFX director present"
+
       - name: Run headless test suites
         shell: bash
         run: |
           set -euo pipefail
-          for test_file in tests/test_phase*.gd; do
+          for test_file in tests/test_*.gd; do
             echo "::group::${test_file}"
             log_file="${RUNNER_TEMP}/$(basename "${test_file}").log"
             if ! "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --script "${test_file}" > "${log_file}" 2>&1; then
@@ -156,6 +173,10 @@ jobs:
           aapt2="$(find "${ANDROID_HOME}/build-tools" -name aapt2 -type f | sort | tail -n 1)"
           "${apksigner}" verify --verbose --print-certs "${apk}" | tee "${RUNNER_TEMP}/apksigner.txt"
           "${aapt2}" dump badging "${apk}" | grep -E '^package:|^sdkVersion:|^targetSdkVersion:|^application-label:|^native-code:' || true
+          package_line="$("${aapt2}" dump badging "${apk}" | grep '^package:')"
+          echo "${package_line}" | grep -q "name='com.ehsanerfani.modernduel'"
+          echo "${package_line}" | grep -q "versionName='1.0.0'"
+          unzip -l "${apk}" | grep -q 'lib/arm64-v8a/libgodot_android.so'
           unzip -t "${apk}" > /dev/null
           ls -lh "${apk}"
           (cd build && sha256sum ModernDuel-debug.apk > ModernDuel-debug.apk.sha256)

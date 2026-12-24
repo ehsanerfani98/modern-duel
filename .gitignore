@@ -12,3 +12,5 @@ dist/
 *.aab
 *.idsig
 logs_*/
+vfx-2d/
+_shots/

@@ -19,7 +19,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.0588, 0.0784, 0.125, 1)
+color = Color(0.02, 0.035, 0.07, 1)
 
 [node name="SafeArea" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -102,7 +102,7 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/h_separation = 16
 theme_override_constants/v_separation = 16
-columns = 2
+columns = 4
 
 [node name="HintLabel" type="Label" parent="SafeArea/Layout"]
 unique_name_in_owner = true

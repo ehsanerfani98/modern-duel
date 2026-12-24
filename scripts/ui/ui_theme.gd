@@ -3,26 +3,33 @@ extends RefCounted
 ## Shared theme for the whole game. All visuals are built with Godot's own
 ## resources (StyleBoxFlat, SystemFont) and no external asset files.
 
-const BG := Color("0f1420")
-const PANEL := Color("182133")
-const PANEL_LIGHT := Color("243049")
-const TEXT := Color("e8edf5")
-const TEXT_MUTED := Color("8b98ad")
-const ACCENT := Color("ffb347")
-const DANGER := Color("e5534b")
-const SUCCESS := Color("4cc38a")
+const BG := Color("050912")
+const PANEL := Color("0a1524")
+const PANEL_LIGHT := Color("18314d")
+const TEXT := Color("e7f6ff")
+const TEXT_MUTED := Color("7e9bb8")
+const ACCENT := Color("2ed8ff")
+const DANGER := Color("ff4a6b")
+const SUCCESS := Color("4dffc3")
+const ENERGY := Color("ffd166")
+const CYAN := Color("2ed8ff")
+const RED := Color("ff4a6b")
+const VIOLET := Color("b187ff")
+const GOLD := Color("ffd166")
 
 ## Keyed by CardIcon.Kind values (kept as ints to avoid a script dependency).
 const TYPE_COLORS := {
-	0: Color("e5534b"), # Attack
-	1: Color("4a9ee8"), # Defense
-	2: Color("3fb8af"), # Tactical
-	3: Color("a371f7"), # Trick
-	4: Color("e8a33d"), # Equipment
-	5: Color("4cc38a"), # Support
+	0: Color("ff5b73"), # Attack
+	1: Color("2eaeff"), # Defense
+	2: Color("ffd166"), # Tactical
+	3: Color("b187ff"), # Trick
+	4: Color("4de8d0"), # Equipment
+	5: Color("5dff97"), # Support
 }
 
 const FA_DIGITS: PackedStringArray = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
+
+static var _shared_font: SystemFont
 
 static func fa_number(value: int) -> String:
 	var text := str(value)
@@ -39,10 +46,17 @@ static func type_color(kind: int) -> Color:
 	return TYPE_COLORS.get(kind, ACCENT)
 
 static func build_font() -> SystemFont:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Vazirmatn", "Segoe UI", "Tahoma", "Noto Sans Arabic", "Noto Naskh Arabic", "Arial"])
-	font.allow_system_fallback = true
-	return font
+	if _shared_font == null:
+		_shared_font = SystemFont.new()
+		_shared_font.font_names = PackedStringArray(["Vazirmatn", "Segoe UI", "Tahoma", "Noto Sans Arabic", "Noto Naskh Arabic", "Arial"])
+		_shared_font.allow_system_fallback = true
+	return _shared_font
+
+static func build_font_bold() -> SystemFont:
+	# Keep the same fallback chain as the regular UI font. Forcing font_weight
+	# on SystemFont selects a face without Persian glyphs on some Windows
+	# setups, so emphasis is carried by size, colour and outlines instead.
+	return build_font()
 
 static func flat_style(bg: Color, radius: int, border: int, border_color: Color, pad_h: int, pad_v: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -71,11 +85,13 @@ static func build() -> Theme:
 	theme.set_color("font_color", "Label", TEXT)
 
 	var button_styles := {
-		"normal": flat_style(Color("233150"), 16, 2, Color("3b4f78"), 24, 16),
-		"hover": flat_style(Color("2d3f66"), 16, 2, ACCENT, 24, 16),
-		"pressed": flat_style(Color("1b2740"), 16, 2, ACCENT, 24, 16),
-		"disabled": flat_style(Color("1a2130"), 16, 2, Color("2a3448"), 24, 16),
+		"normal": flat_style(Color("0d2236"), 12, 2, Color("275578"), 24, 16),
+		"hover": flat_style(Color("123652"), 12, 2, ACCENT, 24, 16),
+		"pressed": flat_style(Color("0a1a2b"), 12, 2, ACCENT, 24, 16),
+		"disabled": flat_style(Color("0a1220"), 12, 2, Color("24364b"), 24, 16),
 	}
+	button_styles.normal.shadow_color = Color(0.18, 0.85, 1.0, 0.10)
+	button_styles.normal.shadow_size = 5
 	for state in button_styles:
 		theme.set_stylebox(state, "Button", button_styles[state])
 	var focus_style := flat_style(Color(0, 0, 0, 0), 16, 2, ACCENT, 24, 16)
@@ -87,8 +103,8 @@ static func build() -> Theme:
 	theme.set_color("font_focus_color", "Button", TEXT)
 	theme.set_color("font_disabled_color", "Button", TEXT_MUTED)
 
-	theme.set_stylebox("panel", "PanelContainer", flat_style(PANEL, 18, 1, PANEL_LIGHT, 16, 16))
-	theme.set_stylebox("panel", "Panel", flat_style(PANEL, 18, 1, PANEL_LIGHT, 0, 0))
+	theme.set_stylebox("panel", "PanelContainer", flat_style(PANEL, 16, 1, PANEL_LIGHT, 16, 16))
+	theme.set_stylebox("panel", "Panel", flat_style(PANEL, 16, 1, PANEL_LIGHT, 0, 0))
 
 	theme.set_type_variation("CardPanel", "PanelContainer")
 	theme.set_stylebox("panel", "CardPanel", card_style(ACCENT))

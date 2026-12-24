@@ -28,6 +28,37 @@ var _reaction_overlay_open := false
 var _ai_generation := 0
 var _ai_acting := false
 
+# ---- Landscape neon "tactical duel" presentation layer ----
+var _world_root: Node2D
+var _vfx_backdrop: Node2D
+var _actors: Array[DuelistActor] = []
+var _fx_layer: Node2D
+var _vfx := VfxDirector.new()
+var _camera_shaker: CameraShaker
+var _sfx: SfxDirector
+var _visual_ui: Control
+var _player_hud: TacticalHud
+var _enemy_hud: TacticalHud
+var _weapon_panel: WeaponPanel
+var _resource_panel: ResourcePanel
+var _visual_cards: Array[NeonHandCard] = []
+var _vis_round_label: Label
+var _vis_phase_label: Label
+var _vis_event_title: Label
+var _vis_event_text: Label
+var _vis_status_label: Label
+var _vis_pressure_label: Label
+var _vis_log_label: Label
+var _vis_log_panel: PanelContainer
+var _vis_center_panel: Panel
+var _vis_center_box: VBoxContainer
+var _vis_end_turn: Button
+var _vis_next_round: Button
+var _vis_back: Button
+var _vis_surrender: Button
+var _selected_visual_id := ""
+var _last_console_index := 0
+
 @onready var _round_label: Label = %RoundLabel
 @onready var _turn_label: Label = %TurnLabel
 @onready var _phase_label: Label = %PhaseLabel
@@ -72,6 +103,8 @@ func _ready() -> void:
 	_end_turn_button.disabled = true
 	_surrender_button.disabled = true
 	GameSession.clear_match_result()
+	_hide_legacy_layout()
+	_build_tactical_view()
 	_setup_log()
 	match_manager.setup(GameSession.match_seed)
 	if GameSession.is_ai_mode():
@@ -113,6 +146,7 @@ func _on_round_started(round_number: int, _starting_player: int) -> void:
 	_intel_overlay.visible = false
 	_close_target_panel()
 	_refresh_event()
+	_vfx.on_round_started(round_number)
 	turn_manager.begin_first_turn()
 
 func _on_turn_started(_player_index: int, turn_number: int) -> void:
@@ -138,6 +172,11 @@ func _on_round_ended(round_number: int, winner_id: String, reason: MatchManager.
 	_end_turn_button.disabled = true
 	_next_round_button.visible = round_number < MatchManager.MAX_ROUNDS and match_manager.match_winner_id == ""
 	_refresh()
+	# Death VFX is driven by the actual defeated state, so pressure/poison/time
+	# limit deaths get the same payoff as a lethal card hit.
+	for i in match_manager.players.size():
+		if match_manager.players[i].is_defeated():
+			_vfx.on_defeated(i)
 
 func _on_match_ended(winner_id: String) -> void:
 	_ai_generation += 1
@@ -184,6 +223,7 @@ func _refresh_phase() -> void:
 	_end_turn_button.disabled = turn_manager.phase != TurnManager.TurnPhase.MAIN or not match_manager.round_active or not _is_human_decision_turn()
 	_refresh_time_limit_status()
 	_refresh_surrender_button()
+	_refresh_visual_state()
 
 func _refresh_time_limit_status() -> void:
 	var count_parts: Array[String] = []
@@ -240,8 +280,12 @@ func _refresh_event() -> void:
 	else:
 		_event_title.text = "رویداد محیطی: %s" % label
 		_event_text.text = str(view.get("text", ""))
+	if _vis_event_title != null:
+		_vis_event_title.text = _event_title.text
+		_vis_event_text.text = _event_text.text
 
 func _refresh_hand() -> void:
+	_refresh_visual_hand()
 	for view in _hand_cards:
 		_hand_row.remove_child(view)
 		view.queue_free()
@@ -405,6 +449,7 @@ func _on_reaction_window_closed(info: Dictionary) -> void:
 	var card := CardDB.get_by_id(str(info.get("reaction_card_id", "")))
 	if card != null:
 		_set_status("واکنش «%s» بازی شد." % card.name)
+	_dispatch_reaction_vfx(info)
 	_refresh()
 	_schedule_ai_step()
 
@@ -426,6 +471,21 @@ func _refresh_reaction_timer() -> void:
 
 func _on_card_resolved(result: Dictionary) -> void:
 	_refresh()
+	_dispatch_vfx_result(result)
+	var resolved_name := ""
+	var resolved_card := CardDB.get_by_id(str(result.get("card_id", "")))
+	if resolved_card != null:
+		resolved_name = resolved_card.name
+		if bool(result.get("jammed", false)):
+			_set_status("سلاح گیر کرد؛ «%s» اجرا نشد." % resolved_name)
+		elif bool(result.get("miss", false)):
+			_set_status("شلیک «%s» خطا رفت." % resolved_name)
+		elif bool(result.get("cancelled", false)):
+			_set_status("«%s» با واکنش خنثی شد." % resolved_name)
+		elif ai != null and int(result.get("actor", -1)) == ai.player_index:
+			_set_status("هوش مصنوعی «%s» را اجرا کرد." % resolved_name)
+		else:
+			_set_status("«%s» اجرا شد." % resolved_name)
 	if ai != null and int(result.get("actor", -1)) != GameSession.human_player_index():
 		# Intel gained by the AI is the AI's private information, not a human popup.
 		return
@@ -466,6 +526,11 @@ func _setup_log() -> void:
 func _on_log_entry_added(entry: Dictionary) -> void:
 	_log_lines.append(str(entry.get("text", "")))
 	_trim_log()
+	if str(entry.get("type", "")) == "pressure":
+		var damaged := int(entry.get("data", {}).get("player", -1))
+		if damaged >= 0 and damaged <= 1:
+			_vfx.on_pressure_damage(damaged)
+			_actor_for(damaged).react_hit()
 	_rebuild_log()
 
 func _trim_log() -> void:
@@ -482,6 +547,7 @@ func _rebuild_log() -> void:
 		label.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 		_log_list.add_child(label)
 	call_deferred("_scroll_log_to_end")
+	_refresh_visual_log()
 
 func _scroll_log_to_end() -> void:
 	if not is_instance_valid(_log_scroll):
@@ -490,7 +556,9 @@ func _scroll_log_to_end() -> void:
 	if bar != null:
 		_log_scroll.scroll_vertical = int(bar.max_value)
 
-func _on_event_started(_event: Dictionary) -> void:
+func _on_event_started(event: Dictionary) -> void:
+	if _fx_layer != null:
+		_vfx.on_environment_event(str(event.get("id", "")))
 	_refresh_event()
 
 # ---------------- SimpleAI driver ----------------
@@ -590,11 +658,521 @@ func _open_result_screen() -> void:
 
 func _exit_tree() -> void:
 	_ai_generation += 1
+	if _camera_shaker != null:
+		_camera_shaker.clear()
+	if _sfx != null:
+		_sfx.stop_music()
+		_sfx.stop_all()
+
+# ---------------- Landscape neon tactical view ----------------
+
+func _hide_legacy_layout() -> void:
+	# The original portrait layout remains alive as an accessible compatibility
+	# layer for the existing gameplay tests, but it is no longer painted.
+	var background := get_node_or_null("Background")
+	if background != null:
+		# Keep an unshaken dark plate behind the world so camera shake never
+		# exposes a bright clear-colour seam at the viewport edge.
+		background.visible = true
+		if background is ColorRect:
+			(background as ColorRect).color = Color("050912")
+	var safe := get_node_or_null("SafeArea")
+	if safe != null:
+		safe.visible = false
+	for overlay_name in ["ReactionOverlay", "TargetOverlay", "IntelOverlay"]:
+		var overlay := get_node_or_null(overlay_name)
+		if overlay != null:
+			overlay.z_index = 300
+
+func _build_tactical_view() -> void:
+	# --- World: original vfx-2d backdrop, characters and effect layer. ---
+	_world_root = Node2D.new()
+	_world_root.name = "TacticalWorld"
+	add_child(_world_root)
+	_camera_shaker = CameraShaker.new()
+	_camera_shaker.name = "BattleCameraShaker"
+	add_child(_camera_shaker)
+	_camera_shaker.setup(_world_root)
+	_sfx = SfxDirector.new()
+	_sfx.name = "BattleSfx"
+	add_child(_sfx)
+	_sfx.start_music()
+	_vfx.effect_started.connect(_on_vfx_effect_started)
+	_vfx_backdrop = (load("res://scripts/vfx/vfx_backdrop.gd") as GDScript).new()
+	_vfx_backdrop.name = "ArenaBackdrop"
+	_world_root.add_child(_vfx_backdrop)
+	for i in 2:
+		var actor := DuelistActor.new()
+		actor.name = "BlueDuelist" if i == 0 else "RedDuelist"
+		actor.setup_duelist(i)
+		_world_root.add_child(actor)
+		actor.z_index = 3
+		_actors.append(actor)
+	_fx_layer = Node2D.new()
+	_fx_layer.name = "VfxLayer"
+	_world_root.add_child(_fx_layer)
+
+	# --- Foreground Control HUD (above the Node2D world, below modal overlays). ---
+	_visual_ui = Control.new()
+	_visual_ui.name = "TacticalUI"
+	_visual_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_visual_ui.z_index = 100
+	_visual_ui.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	add_child(_visual_ui)
+
+	_player_hud = TacticalHud.new()
+	_player_hud.name = "BluePlayerHud"
+	_player_hud.configure(UiTheme.CYAN, 0, 0)
+	_visual_ui.add_child(_player_hud)
+	_enemy_hud = TacticalHud.new()
+	_enemy_hud.name = "RedOpponentHud"
+	_enemy_hud.configure(UiTheme.RED, 1, 1)
+	_visual_ui.add_child(_enemy_hud)
+
+	# Round / turn / environment tiny tactical readout between the two HUDs.
+	_vis_center_panel = Panel.new()
+	_vis_center_panel.name = "CenterReadout"
+	_vis_center_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center_style := StyleBoxFlat.new()
+	center_style.bg_color = Color(0.03, 0.06, 0.10, 0.68)
+	center_style.set_corner_radius_all(14)
+	center_style.set_border_width_all(1)
+	center_style.border_color = Color(0.24, 0.49, 0.68, 0.28)
+	_vis_center_panel.add_theme_stylebox_override("panel", center_style)
+	_visual_ui.add_child(_vis_center_panel)
+	_vis_center_box = VBoxContainer.new()
+	_vis_center_box.name = "CenterText"
+	_vis_center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vis_center_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_vis_center_box.add_theme_constant_override("separation", 0)
+	_visual_ui.add_child(_vis_center_box)
+	_vis_round_label = _make_visual_label("راند ۱ از ۳  •  نوبت ۱", 19, UiTheme.ENERGY, true)
+	_vis_phase_label = _make_visual_label("فاز: —", 14, UiTheme.CYAN, false)
+	_vis_event_title = _make_visual_label("رویداد محیطی: —", 13, Color("ffd166"), true)
+	_vis_event_text = _make_visual_label("", 10, UiTheme.TEXT_MUTED, false)
+	_vis_event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vis_event_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vis_event_text.max_lines_visible = 2
+	_vis_center_box.add_child(_vis_round_label)
+	_vis_center_box.add_child(_vis_phase_label)
+	_vis_center_box.add_child(_vis_event_title)
+	_vis_center_box.add_child(_vis_event_text)
+
+	# Drifting golden action toast just above the hand fan.
+	_vis_status_label = _make_visual_label("", 13, Color(1.0, 0.86, 0.56, 0.96), true)
+	_vis_status_label.name = "ActionToast"
+	_vis_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vis_status_label.add_theme_color_override("font_outline_color", Color(0.01, 0.025, 0.045, 0.95))
+	_vis_status_label.add_theme_constant_override("outline_size", 4)
+	_visual_ui.add_child(_vis_status_label)
+
+	# Bottom-left owner console: weapon/ammo then energy/deck/discard.
+	_weapon_panel = WeaponPanel.new()
+	_weapon_panel.name = "WeaponConsole"
+	_visual_ui.add_child(_weapon_panel)
+	_resource_panel = ResourcePanel.new()
+	_resource_panel.name = "ResourceConsole"
+	_visual_ui.add_child(_resource_panel)
+
+	# Bottom-right: time pressure, battle feed and the main End Turn action.
+	_vis_pressure_label = _make_visual_label("", 11, UiTheme.TEXT_MUTED, false)
+	_vis_pressure_label.name = "LimitReadout"
+	_vis_pressure_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vis_pressure_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_visual_ui.add_child(_vis_pressure_label)
+
+	_vis_log_panel = PanelContainer.new()
+	_vis_log_panel.name = "BattleFeedPanel"
+	_vis_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var feed_style := StyleBoxFlat.new()
+	feed_style.bg_color = Color(0.028, 0.052, 0.09, 0.90)
+	feed_style.set_corner_radius_all(12)
+	feed_style.set_border_width_all(1)
+	feed_style.border_color = Color(0.26, 0.45, 0.62, 0.28)
+	feed_style.content_margin_left = 12
+	feed_style.content_margin_right = 12
+	feed_style.content_margin_top = 6
+	feed_style.content_margin_bottom = 6
+	_vis_log_panel.add_theme_stylebox_override("panel", feed_style)
+	_visual_ui.add_child(_vis_log_panel)
+	_vis_log_label = _make_visual_label("", 11, Color(0.67, 0.81, 0.92, 0.9), false)
+	_vis_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vis_log_label.max_lines_visible = 5
+	_vis_log_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_vis_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vis_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_vis_log_label.clip_text = true
+	_vis_log_panel.add_child(_vis_log_label)
+
+	_vis_end_turn = _make_visual_button("پایان نوبت  ❯❯", UiTheme.CYAN, 25, true)
+	_vis_end_turn.name = "NeonEndTurn"
+	_vis_end_turn.pressed.connect(_on_end_turn_pressed)
+	_visual_ui.add_child(_vis_end_turn)
+	_vis_next_round = _make_visual_button("راند بعدی  ❯", UiTheme.ENERGY, 22, true)
+	_vis_next_round.name = "NeonNextRound"
+	_vis_next_round.pressed.connect(_on_next_round_pressed)
+	_vis_next_round.visible = false
+	_visual_ui.add_child(_vis_next_round)
+	_vis_back = _make_visual_button("منو", UiTheme.TEXT_MUTED, 13, false)
+	_vis_back.name = "NeonBack"
+	_vis_back.pressed.connect(func() -> void: navigate_requested.emit("menu"))
+	_visual_ui.add_child(_vis_back)
+	_vis_surrender = _make_visual_button("تسلیم", UiTheme.DANGER, 13, false)
+	_vis_surrender.name = "NeonSurrender"
+	_vis_surrender.pressed.connect(_on_surrender_pressed)
+	_visual_ui.add_child(_vis_surrender)
+
+	resized.connect(_on_visual_resized)
+	_layout_tactical_view()
+
+func _make_visual_label(text: String, font_size: int, color: Color, bold: bool = false) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	if bold:
+		label.add_theme_font_override("font", UiTheme.build_font_bold())
+	return label
+
+func _make_visual_button(text: String, accent: Color, font_size: int, primary: bool) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", UiTheme.build_font_bold())
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", accent)
+	button.add_theme_color_override("font_focus_color", Color(0.92, 0.98, 1.0))
+	button.add_theme_color_override("font_disabled_color", Color(0.38, 0.48, 0.59))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(accent.r * 0.12 + 0.025, accent.g * 0.12 + 0.035, accent.b * 0.12 + 0.06, 0.96)
+	normal.set_corner_radius_all(14 if primary else 9)
+	normal.set_border_width_all(2 if primary else 1)
+	normal.border_color = Color(accent.r, accent.g, accent.b, 0.8 if primary else 0.42)
+	normal.content_margin_left = 16.0
+	normal.content_margin_right = 16.0
+	normal.content_margin_top = 6.0
+	normal.content_margin_bottom = 6.0
+	if primary:
+		normal.shadow_color = Color(accent.r, accent.g, accent.b, 0.25)
+		normal.shadow_size = 9
+		normal.shadow_offset = Vector2(0, 2)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(accent.r * 0.22 + 0.03, accent.g * 0.22 + 0.04, accent.b * 0.22 + 0.07, 0.98)
+	hover.border_color = accent
+	if primary:
+		hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.42)
+		hover.shadow_size = 13
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(accent.r * 0.10 + 0.015, accent.g * 0.10 + 0.02, accent.b * 0.10 + 0.035, 1.0)
+	pressed.border_color = Color(accent.r, accent.g, accent.b, 0.96)
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.035, 0.055, 0.085, 0.88)
+	disabled.border_color = Color(0.24, 0.34, 0.43, 0.45)
+	disabled.shadow_size = 0
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return button
+
+func _on_visual_resized() -> void:
+	_layout_tactical_view()
+	_layout_visual_hand()
+
+func _layout_tactical_view() -> void:
+	if _visual_ui == null:
+		return
+	var w := maxf(size.x, 960.0)
+	var h := maxf(size.y, 540.0)
+	_visual_ui.position = Vector2.ZERO
+	_visual_ui.size = Vector2(w, h)
+	var arena := Rect2(24.0, 104.0, w - 48.0, h - 104.0 - 224.0)
+	var cy := arena.position.y + arena.size.y * 0.50 + 8.0
+	var player_pos := Vector2(w * 0.205, cy)
+	var enemy_pos := Vector2(w * 0.795, cy)
+	_vfx_backdrop.set("arena_rect", arena)
+	_vfx_backdrop.set("player_pos", player_pos)
+	_vfx_backdrop.set("enemy_pos", enemy_pos)
+	_vfx_backdrop.queue_redraw()
+	_actors[0].position = player_pos
+	_actors[1].position = enemy_pos
+	if _vfx.fx_layer == null:
+		_vfx.setup(_fx_layer, player_pos, enemy_pos)
+	else:
+		_vfx.set_actor_positions(player_pos, enemy_pos)
+
+	_player_hud.position = Vector2(20, 8)
+	_player_hud.size = Vector2(480, 90)
+	_enemy_hud.position = Vector2(w - 20 - 480, 8)
+	_enemy_hud.size = Vector2(480, 90)
+	_vis_center_panel.position = Vector2(w * 0.5 - 139.0, 6)
+	_vis_center_panel.size = Vector2(278, 94)
+	_vis_center_box.position = Vector2(w * 0.5 - 137.0, 8)
+	_vis_center_box.size = Vector2(274, 90)
+	_vis_status_label.position = Vector2(w * 0.5 - 350.0, arena.position.y + 4.0)
+	_vis_status_label.size = Vector2(700, 24)
+
+	# Left owner console.
+	var button_y := h - 10.0 - 30.0
+	_vis_back.position = Vector2(18, button_y)
+	_vis_back.size = Vector2(92, 30)
+	_vis_surrender.position = Vector2(116, button_y)
+	_vis_surrender.size = Vector2(106, 30)
+	var res_bottom := button_y - 6.0
+	_resource_panel.position = Vector2(18, res_bottom - 62.0)
+	_resource_panel.size = Vector2(204, 62)
+	_weapon_panel.position = Vector2(18, res_bottom - 62.0 - 6.0 - 116.0)
+	_weapon_panel.size = Vector2(204, 116)
+
+	# Right feed / controls.
+	var right_w := 294.0
+	var right_x := w - 16.0 - right_w
+	_vis_end_turn.position = Vector2(right_x, h - 10.0 - 64.0)
+	_vis_end_turn.size = Vector2(right_w, 64)
+	_vis_log_panel.position = Vector2(right_x, _vis_end_turn.position.y - 8.0 - 100.0)
+	_vis_log_panel.size = Vector2(right_w, 100)
+	_vis_pressure_label.position = Vector2(right_x, _vis_log_panel.position.y - 6.0 - 34.0)
+	_vis_pressure_label.size = Vector2(right_w, 34)
+
+	# Centered action for the next round, over the arena when visible.
+	_vis_next_round.position = Vector2(w * 0.5 - 140.0, arena.get_center().y - 28.0)
+	_vis_next_round.size = Vector2(280, 56)
+	_layout_visual_hand()
+
+func _console_player_index() -> int:
+	if ai != null:
+		return GameSession.human_player_index()
+	if turn_manager.active_player_index >= 0:
+		return turn_manager.active_player_index
+	return _last_console_index
+
+func _refresh_visual_state() -> void:
+	if _visual_ui == null or _player_hud == null:
+		return
+	var active := turn_manager.active_player_index
+	if active >= 0:
+		_last_console_index = active
+	_player_hud.set_view(match_manager.players[0].get_public_view(), active == 0 and match_manager.round_active)
+	_enemy_hud.set_view(match_manager.players[1].get_public_view(), active == 1 and match_manager.round_active)
+
+	var console_index := _console_player_index()
+	var console_accent := UiTheme.CYAN if console_index == 0 else UiTheme.RED
+	var owner_view: Dictionary = match_manager.players[console_index].get_owner_view()
+	_weapon_panel.set_view(owner_view, console_accent)
+	_resource_panel.set_view(owner_view, console_accent)
+
+	for i in 2:
+		var player: PlayerState = match_manager.players[i]
+		var actor := _actors[i]
+		actor.max_hp = float(player.max_hp)
+		if player.hp > 0 and not actor.alive:
+			actor.revive()
+		actor.hp = float(player.hp)
+		if player.hp <= 0 and actor.alive:
+			actor.die()
+		actor.shield_points = maxi(0, player.shield)
+		actor.statuses = player.statuses.duplicate()
+		actor.queue_redraw()
+
+	_vis_round_label.text = "راند %s از %s  •  نوبت %s" % [
+		UiTheme.fa_number(match_manager.round_number), UiTheme.fa_number(MatchManager.MAX_ROUNDS), UiTheme.fa_number(turn_manager.turn_index),
+	]
+	_vis_phase_label.text = "فاز: %s" % TurnManager.PHASE_LABELS.get(turn_manager.phase, "بی‌نوبت")
+	_vis_pressure_label.text = _pressure_label.text
+	if match_manager.sudden_death or match_manager.is_pressure_active_for(0) or match_manager.is_pressure_active_for(1):
+		_vis_pressure_label.add_theme_color_override("font_color", Color(1.0, 0.47, 0.50, 0.95))
+	else:
+		_vis_pressure_label.add_theme_color_override("font_color", Color(0.56, 0.70, 0.84, 0.82))
+	_vis_end_turn.disabled = _end_turn_button.disabled
+	_vis_surrender.disabled = _surrender_button.disabled
+	_vis_next_round.visible = _next_round_button.visible
+
+func _visual_hand_player_index() -> int:
+	if ai != null:
+		return GameSession.human_player_index()
+	return turn_manager.active_player_index
+
+func _refresh_visual_hand() -> void:
+	if _visual_ui == null:
+		return
+	for view in _visual_cards:
+		_visual_ui.remove_child(view)
+		view.queue_free()
+	_visual_cards.clear()
+	var hand_index := _visual_hand_player_index()
+	if hand_index < 0 or hand_index >= match_manager.players.size() or not match_manager.round_active or reaction_manager.is_window_open():
+		return
+	if ai != null and _ai_acting:
+		return
+	var player: PlayerState = match_manager.players[hand_index]
+	var can_user_act := turn_manager.phase == TurnManager.TurnPhase.MAIN and turn_manager.active_player_index == hand_index
+	if ai != null and hand_index != GameSession.human_player_index():
+		can_user_act = false
+	var has_selected := false
+	for card in player.hand:
+		var view := NeonHandCard.new()
+		_visual_ui.add_child(view)
+		var check := combat_resolver.can_play(hand_index, card)
+		view.present(card, can_user_act and bool(check.get("ok", false)))
+		view.hovered.connect(_on_visual_card_hovered)
+		view.activated.connect(_on_visual_card_activated)
+		_visual_cards.append(view)
+		if card.id == _selected_visual_id:
+			has_selected = true
+	if _visual_cards.is_empty():
+		_selected_visual_id = ""
+		return
+	if not has_selected:
+		# Start with a dramatic centre card pre-selected; prefer a playable one.
+		var middle := _visual_cards.size() / 2
+		_selected_visual_id = _visual_cards[middle].card_id
+		if not _visual_cards[middle].playable:
+			for c in _visual_cards:
+				if c.playable:
+					_selected_visual_id = c.card_id
+					break
+	_layout_visual_hand()
+
+func _layout_visual_hand() -> void:
+	if _visual_ui == null or _visual_cards.is_empty():
+		return
+	var w := size.x
+	var h := size.y
+	var left_edge := 230.0
+	var right_edge := w - 16.0 - 294.0 - 8.0
+	var available := maxf(360.0, right_edge - left_edge)
+	var center_x := (left_edge + right_edge) * 0.5
+	var n := _visual_cards.size()
+	var spacing := minf(158.0, available / float(maxi(1, n)))
+	var total := spacing * float(n - 1)
+	var start_x := center_x - total * 0.5
+	var base_center_y := h - 28.0 - NeonHandCard.CARD_SIZE.y * 0.5
+	for i in n:
+		var card := _visual_cards[i]
+		var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
+		var angle := deg_to_rad(7.0) * t
+		var center := Vector2(start_x + spacing * float(i), base_center_y + t * t * 10.0)
+		card.rotation = angle
+		card.scale = Vector2.ONE
+		card.z_index = 20 + i
+		card.position = Vector2(center.x - card.size.x * 0.5, center.y - card.size.y * 0.5)
+		var is_selected := card.card_id == _selected_visual_id
+		card.set_selected(is_selected)
+		if is_selected:
+			card.scale = Vector2(1.14, 1.14)
+			card.position.y -= 24.0
+			card.z_index = 80
+		card.queue_redraw()
+
+func _on_visual_card_hovered(card_id: String) -> void:
+	if _visual_cards.is_empty():
+		return
+	if _selected_visual_id == card_id:
+		return
+	_selected_visual_id = card_id
+	_layout_visual_hand()
+
+func _on_visual_card_activated(card_id: String) -> void:
+	if reaction_manager.is_window_open() or not match_manager.round_active:
+		return
+	if turn_manager.phase != TurnManager.TurnPhase.MAIN:
+		return
+	if ai != null and turn_manager.active_player_index != GameSession.human_player_index():
+		return
+	if _selected_visual_id != card_id:
+		_selected_visual_id = card_id
+		_layout_visual_hand()
+		return
+	_on_hand_card_clicked(card_id)
+
+func _refresh_visual_log() -> void:
+	if _vis_log_label == null:
+		return
+	if _log_lines.is_empty():
+		_vis_log_label.text = "• گزارش نبرد آماده است"
+		return
+	var start := maxi(0, _log_lines.size() - 3)
+	var lines: Array[String] = []
+	for i in range(start, _log_lines.size()):
+		var line := _log_lines[i]
+		if line.length() > 104:
+			line = line.left(102) + "…"
+		lines.append("• " + line)
+	_vis_log_label.text = "\n".join(lines)
+
+func _actor_for(index: int) -> DuelistActor:
+	if index < 0 or index >= _actors.size():
+		return null
+	return _actors[index]
+
+func _dispatch_vfx_result(result: Dictionary) -> void:
+	if _fx_layer == null or not bool(result.get("ok", false)):
+		return
+	var actor_index := int(result.get("actor", -1))
+	var target_index := int(result.get("target", -1))
+	var card_id := str(result.get("card_id", ""))
+	if actor_index < 0 or actor_index > 1 or target_index < 0 or target_index > 1:
+		return
+	var card := CardDB.get_by_id(card_id)
+	_vfx.on_card_resolved(card_id, actor_index, target_index, result)
+	if card != null and card.type == CardData.Type.ATTACK and not card.is_reaction():
+		_actor_for(actor_index).play_action("attack")
+	elif card != null:
+		_actor_for(actor_index).play_action("guard")
+	var hp_loss := int(result.get("hp_loss", 0))
+	if hp_loss > 0:
+		_actor_for(target_index).react_hit()
+
+func _dispatch_reaction_vfx(info: Dictionary) -> void:
+	if _fx_layer == null:
+		return
+	var reaction_id := str(info.get("reaction_card_id", ""))
+	if reaction_id == "":
+		return
+	var responder := int(info.get("responder", -1))
+	var attacker := int(info.get("active_player", -1))
+	if responder < 0 or responder > 1 or attacker < 0 or attacker > 1:
+		return
+	_vfx.on_reaction(reaction_id, responder, attacker)
+	_actor_for(responder).play_action("guard")
+	var counter: Dictionary = info.get("counterattack", {})
+	if int(counter.get("damage", 0)) > 0:
+		_actor_for(attacker).react_hit()
+
+func _on_vfx_effect_started(effect_id: String) -> void:
+	# Sound and camera both follow the original VFX event. Audio is scheduled
+	# from the same impact profile; camera impulses may be delayed until the
+	# travelling projectile actually reaches its target.
+	if _sfx != null:
+		_sfx.play_effect(effect_id)
+	if _camera_shaker == null or not is_inside_tree():
+		return
+	var profile := _vfx.shake_profile(effect_id)
+	var delay := float(profile.get("delay", 0.0))
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(_apply_camera_shake.bind(effect_id))
+	else:
+		_apply_camera_shake(effect_id)
+
+func _apply_camera_shake(effect_id: String) -> void:
+	if _camera_shaker == null or not is_inside_tree():
+		return
+	var profile := _vfx.shake_profile(effect_id)
+	_camera_shaker.add_shake(float(profile.get("strength", 0.30)), float(profile.get("duration", 0.22)))
 
 # ---------------- Helpers ----------------
 
 func _set_status(text: String) -> void:
 	_status_label.text = text
+	if _vis_status_label != null:
+		_vis_status_label.text = text
 
 func _clear_children(node: Node) -> void:
 	for child in node.get_children():

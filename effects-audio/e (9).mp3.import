@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://tvyhotu7fqgw"
+path="res://.godot/imported/e (9).mp3-1469d5df2289ad830eac27701fa47982.mp3str"
+
+[deps]
+
+source_file="res://effects-audio/e (9).mp3"
+dest_files=["res://.godot/imported/e (9).mp3-1469d5df2289ad830eac27701fa47982.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
