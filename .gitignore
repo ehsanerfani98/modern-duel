@@ -6,3 +6,8 @@ addons/
 tools/
 gdd.md
 TASKS.md
+build/
+dist/
+*.apk
+*.aab
+*.idsig
