@@ -36,15 +36,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest ships with the Android SDK and a current sdkmanager.
+      # Avoid android-actions/setup-android@v3: it tries to install the removed
+      # legacy "tools" package and fails on current runners.
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platform-tools" "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "${sdk_root}"
+          sdkmanager_bin="${sdk_root}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "${sdkmanager_bin}" ]; then
+            sdkmanager_bin="$(command -v sdkmanager || true)"
+          fi
+          test -x "${sdkmanager_bin}"
+          export ANDROID_HOME="${sdk_root}"
+          export ANDROID_SDK_ROOT="${sdk_root}"
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}" >> "${GITHUB_ENV}"
+          yes | "${sdkmanager_bin}" --licenses > /dev/null || true
+          "${sdkmanager_bin}" --install "platform-tools" "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}"
           echo "ANDROID_HOME=${ANDROID_HOME}"
           echo "JAVA_HOME=${JAVA_HOME}"
           test -d "${ANDROID_HOME}/platform-tools"
