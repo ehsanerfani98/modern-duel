@@ -7,8 +7,6 @@ extends Node
 
 const AUDIO_DIR := "res://effects-audio/"
 const VOICE_COUNT := 24
-const MUSIC_FILE := "res://back-music/kaazoom-the-piper-full-version-medieval-rpg-g-638392.mp3"
-const MUSIC_VOLUME_DB := -23.0
 
 ## file: original supplied clip, volume_db: tuned mix, pitch: playback rate,
 ## delay: wait before playing (match impact), burst/gap: repeated gun bursts.
@@ -51,7 +49,6 @@ var played_history: Array[String] = []
 var played_files: Array[String] = []
 var last_played := ""
 var _players: Array[AudioStreamPlayer] = []
-var _music_player: AudioStreamPlayer
 var _stream_cache: Dictionary = {}
 var _next_voice := 0
 
@@ -64,7 +61,7 @@ func _ensure_pool() -> void:
 	for i in VOICE_COUNT:
 		var player := AudioStreamPlayer.new()
 		player.name = "SfxVoice%02d" % i
-		player.bus = "Master"
+		player.bus = _bus_or_master("SFX")
 		add_child(player)
 		_players.append(player)
 
@@ -119,26 +116,9 @@ func _acquire_voice() -> AudioStreamPlayer:
 	_next_voice = (_next_voice + 1) % _players.size()
 	return chosen
 
+func _bus_or_master(bus_name: String) -> String:
+	return bus_name if AudioServer.get_bus_index(bus_name) != -1 else "Master"
+
 func stop_all() -> void:
 	for player in _players:
 		player.stop()
-
-## Low-volume looping bed for the battle. Kept on its own player so SFX pools
-## and camera-synced one-shots never interrupt or steal its voice.
-func start_music() -> void:
-	if _music_player == null:
-		_music_player = AudioStreamPlayer.new()
-		_music_player.name = "BattleMusic"
-		_music_player.bus = "Master"
-		add_child(_music_player)
-		var music := load(MUSIC_FILE)
-		if music is AudioStreamMP3:
-			music.loop = true
-			_music_player.stream = music
-	if _music_player.stream != null and not _music_player.playing:
-		_music_player.volume_db = MUSIC_VOLUME_DB + volume_offset_db
-		_music_player.play()
-
-func stop_music() -> void:
-	if _music_player != null:
-		_music_player.stop()

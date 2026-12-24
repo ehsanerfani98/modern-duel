@@ -131,8 +131,12 @@ jobs:
           test -f scripts/vfx/arena_marker.gd
           test -f scripts/ui/camera_shaker.gd
           test -f scripts/ui/sfx_director.gd
+          test -f scripts/ui/settings_screen.gd
+          test -f scripts/managers/game_settings.gd
+          test -f scripts/managers/background_music.gd
+          test -f scenes/ui/SettingsScreen.tscn
           test -f back-music/kaazoom-the-piper-full-version-medieval-rpg-g-638392.mp3
-          echo "OK: ${effect_count} vfx-2d effects, ${audio_count} supplied audio clips, camera rig and SFX director present"
+          echo "OK: ${effect_count} vfx-2d effects, ${audio_count} supplied audio clips, global music, settings screen, camera rig and SFX director present"
 
       - name: Run headless test suites
         shell: bash

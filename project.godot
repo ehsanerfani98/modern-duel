@@ -19,6 +19,8 @@ config/icon="res://icon.svg"
 [autoload]
 
 BattleLogManager="*res://scripts/managers/battle_log_manager.gd"
+GameSettings="*res://scripts/managers/game_settings.gd"
+BackgroundMusic="*res://scripts/managers/background_music.gd"
 
 [display]
 

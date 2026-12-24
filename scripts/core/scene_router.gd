@@ -7,6 +7,7 @@ const SCREENS := {
 	"draft": preload("res://scenes/ui/DraftScreen.tscn"),
 	"battle": preload("res://scenes/ui/BattleScreen.tscn"),
 	"result": preload("res://scenes/ui/ResultScreen.tscn"),
+	"settings": preload("res://scenes/ui/SettingsScreen.tscn"),
 }
 
 var _current_screen: Control

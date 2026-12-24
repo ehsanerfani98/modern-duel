@@ -1,0 +1,389 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_screen.gd" id="1_settings"]
+
+[node name="SettingsScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_settings")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.035, 0.07, 1)
+
+[node name="AmbientBlue" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 8.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.85, 1, 0.42)
+
+[node name="AmbientRed" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.29, 0.41, 0.42)
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 58
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 58
+theme_override_constants/margin_bottom = 22
+
+[node name="Layout" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="TitleBlock" type="VBoxContainer" parent="SafeArea/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="SafeArea/Layout/Header/TitleBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "تنظیمات بازی"
+
+[node name="Subtitle" type="Label" parent="SafeArea/Layout/Header/TitleBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 17
+text = "صدا و موسیقی پس‌زمینه، لرزش دوربین و نمایش"
+
+[node name="AutoSaveBadge" type="Label" parent="SafeArea/Layout/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 1, 0.76, 1)
+theme_override_font_sizes/font_size = 15
+text = "ذخیرهٔ خودکار"
+vertical_alignment = 2
+
+[node name="Content" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 22
+
+[node name="SoundPanel" type="PanelContainer" parent="SafeArea/Layout/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="SafeArea/Layout/Content/SoundPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="SoundBox" type="VBoxContainer" parent="SafeArea/Layout/Content/SoundPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.4, 1)
+theme_override_font_sizes/font_size = 25
+text = "صدا"
+
+[node name="SectionDesc" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 14
+text = "بلندی هر بخش را جدا تنظیم کن یا آن را بی‌صدا کن؛ تغییرها فوراً اعمال می‌شوند."
+
+[node name="MasterRow" type="HBoxContainer" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MasterRow"]
+custom_minimum_size = Vector2(135, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "صدای کل"
+vertical_alignment = 1
+
+[node name="MasterSlider" type="HSlider" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 90.0
+
+[node name="MasterValueLabel" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(66, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "۹۰٪"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MasterMuteButton" type="Button" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(175, 42)
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 15
+text = "همه صداها: روشن"
+
+[node name="MusicRow" type="HBoxContainer" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MusicRow"]
+custom_minimum_size = Vector2(135, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "موسیقی پس‌زمینه"
+vertical_alignment = 1
+
+[node name="MusicSlider" type="HSlider" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 45.0
+
+[node name="MusicValueLabel" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(66, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.4, 1)
+theme_override_font_sizes/font_size = 19
+text = "۴۵٪"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MusicMuteButton" type="Button" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(175, 42)
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 15
+text = "موسیقی: روشن"
+
+[node name="SfxRow" type="HBoxContainer" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/SfxRow"]
+custom_minimum_size = Vector2(135, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "افکت‌های صوتی"
+vertical_alignment = 1
+
+[node name="SfxSlider" type="HSlider" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/SfxRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 85.0
+
+[node name="SfxValueLabel" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/SfxRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(66, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.5, 1)
+theme_override_font_sizes/font_size = 19
+text = "۸۵٪"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SfxMuteButton" type="Button" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/SfxRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(175, 42)
+layout_mode = 2
+toggle_mode = true
+theme_override_font_sizes/font_size = 15
+text = "افکت‌ها: روشن"
+
+[node name="Separator" type="HSeparator" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+
+[node name="PreviewRow" type="HBoxContainer" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="PreviewSfxButton" type="Button" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/PreviewRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(235, 46)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "▶  پخش آزمایشی افکت"
+
+[node name="PreviewHint" type="Label" parent="SafeArea/Layout/Content/SoundPanel/Margin/SoundBox/PreviewRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 13
+text = "صدای افکت را با تنظیمات فعلی بشنو"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ExperiencePanel" type="PanelContainer" parent="SafeArea/Layout/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="SafeArea/Layout/Content/ExperiencePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="ExperienceBox" type="VBoxContainer" parent="SafeArea/Layout/Content/ExperiencePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SectionTitle" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.18, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 25
+text = "تجربهٔ بازی"
+
+[node name="SectionDesc" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 14
+text = "شدت ضربهٔ دوربین در شلیک‌ها، انفجارها و واکنش‌ها را تنظیم کن."
+autowrap_mode = 3
+
+[node name="ShakeRow" type="HBoxContainer" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox/ShakeRow"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "شدت لرزش دوربین"
+vertical_alignment = 1
+
+[node name="ShakeSlider" type="HSlider" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox/ShakeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100.0
+step = 5.0
+value = 100.0
+
+[node name="ShakeValueLabel" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox/ShakeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(66, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.53, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "۱۰۰٪"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShakeHint" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.61, 0.75, 1)
+theme_override_font_sizes/font_size = 13
+text = "۰٪ = بدون لرزش   •   ۱۰۰٪ = حس کامل ضربه‌ها"
+
+[node name="Separator" type="HSeparator" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+
+[node name="DisplayTitle" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.4, 1)
+theme_override_font_sizes/font_size = 20
+text = "نمایش"
+
+[node name="FullscreenRow" type="HBoxContainer" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+
+[node name="FullscreenToggle" type="CheckButton" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox/FullscreenRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "اجرای تمام‌صفحه"
+
+[node name="Spacer" type="Control" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Info" type="Label" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.7, 0.84, 1)
+theme_override_font_sizes/font_size = 14
+text = "همهٔ تنظیمات به‌صورت خودکار ذخیره می‌شوند و در اجرای بعدی حفظ می‌مانند."
+autowrap_mode = 3
+
+[node name="ResetDefaultsButton" type="Button" parent="SafeArea/Layout/Content/ExperiencePanel/Margin/ExperienceBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.66, 1)
+theme_override_font_sizes/font_size = 17
+text = "بازگردانی همهٔ تنظیمات به حالت پیش‌فرض"
+
+[node name="Footer" type="HBoxContainer" parent="SafeArea/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="FooterHint" type="Label" parent="SafeArea/Layout/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.48, 0.61, 0.75, 1)
+theme_override_font_sizes/font_size = 14
+text = "موسیقی پس‌زمینه از فایل back-music پخش می‌شود."
+vertical_alignment = 1
+
+[node name="BackButton" type="Button" parent="SafeArea/Layout/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(290, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "بازگشت به منو  ❯"

@@ -2,6 +2,8 @@ extends SceneTree
 ## Neon landscape tactical-duel presentation + vfx-2d integration checks.
 ## Run: godot --headless --path . --script tests/test_tactical_ui.gd
 
+const BACK_MUSIC_PATH := "res://back-music/kaazoom-the-piper-full-version-medieval-rpg-g-638392.mp3"
+
 var _failures := 0
 
 func _check(condition: bool, message: String) -> void:
@@ -47,7 +49,7 @@ func _test_vfx_library_and_coverage() -> void:
 		_check(FileAccess.file_exists(SfxDirector.AUDIO_DIR + file), "%s points at a supplied mp3 clip" % id)
 		_check(load(SfxDirector.AUDIO_DIR + file) is AudioStream, "%s maps to an importable AudioStream" % id)
 	_check(used_clips.size() == 16, "the mappings use all 16 supplied audio clips")
-	_check(FileAccess.file_exists(SfxDirector.MUSIC_FILE) and load(SfxDirector.MUSIC_FILE) is AudioStream, "background music from back-music is importable")
+	_check(FileAccess.file_exists(BACK_MUSIC_PATH) and load(BACK_MUSIC_PATH) is AudioStream, "background music from back-music is importable")
 	sfx_probe.free()
 	var layer := Node2D.new()
 	root.add_child(layer)
@@ -103,6 +105,9 @@ func _test_vfx_library_and_coverage() -> void:
 func _test_tactical_battle_view() -> void:
 	GameSession.clear()
 	GameSession.match_seed = 987654
+	var settings := root.get_node_or_null("GameSettings")
+	if settings != null:
+		settings.reset_to_defaults()
 	var logger := root.get_node_or_null("BattleLogManager")
 	if logger != null:
 		logger.clear()
@@ -123,7 +128,10 @@ func _test_tactical_battle_view() -> void:
 	_check(screen._fx_layer != null and screen._vfx.fx_layer == screen._fx_layer, "all 30 effect scripts render in the dedicated VFX layer")
 	_check(screen._camera_shaker != null and screen._camera_shaker.target == screen._world_root, "camera shaker is attached to the battle world")
 	_check(screen._sfx != null and screen._sfx.get_child_count() >= SfxDirector.VOICE_COUNT, "pooled SFX voices are mounted for overlapping audio")
-	_check(screen._sfx._music_player != null and screen._sfx._music_player.stream is AudioStreamMP3 and screen._sfx._music_player.stream.loop, "battle background music starts as a looping stream")
+	var bg_music := root.get_node_or_null("BackgroundMusic")
+	_check(bg_music != null and bg_music.player != null, "global background music autoload owns one persistent player")
+	_check(bg_music.player.stream is AudioStreamMP3 and bg_music.player.stream.loop, "the supplied back-music is loaded as a looping stream")
+	_check(bg_music.player.playing and bg_music.player.bus == "Music", "background music plays through the user-controllable Music bus")
 	_check(not screen.get_node("SafeArea").visible, "legacy portrait layout is no longer painted")
 	_check(screen._visual_ui != null and screen._visual_ui.size.x == screen.size.x, "new tactical HUD covers the landscape canvas")
 	_check(screen._player_hud.view.get("display_name", "") == mm.players[0].display_name, "blue HUD shows player owner view")

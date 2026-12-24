@@ -661,7 +661,6 @@ func _exit_tree() -> void:
 	if _camera_shaker != null:
 		_camera_shaker.clear()
 	if _sfx != null:
-		_sfx.stop_music()
 		_sfx.stop_all()
 
 # ---------------- Landscape neon tactical view ----------------
@@ -696,7 +695,6 @@ func _build_tactical_view() -> void:
 	_sfx = SfxDirector.new()
 	_sfx.name = "BattleSfx"
 	add_child(_sfx)
-	_sfx.start_music()
 	_vfx.effect_started.connect(_on_vfx_effect_started)
 	_vfx_backdrop = (load("res://scripts/vfx/vfx_backdrop.gd") as GDScript).new()
 	_vfx_backdrop.name = "ArenaBackdrop"
@@ -1165,7 +1163,13 @@ func _apply_camera_shake(effect_id: String) -> void:
 	if _camera_shaker == null or not is_inside_tree():
 		return
 	var profile := _vfx.shake_profile(effect_id)
-	_camera_shaker.add_shake(float(profile.get("strength", 0.30)), float(profile.get("duration", 0.22)))
+	var strength := float(profile.get("strength", 0.30))
+	var settings_node := get_node_or_null("/root/GameSettings")
+	if settings_node != null:
+		strength *= clampf(float(settings_node.camera_shake_strength) / 100.0, 0.0, 1.0)
+	if strength <= 0.0:
+		return
+	_camera_shaker.add_shake(strength, float(profile.get("duration", 0.22)))
 
 # ---------------- Helpers ----------------
 
