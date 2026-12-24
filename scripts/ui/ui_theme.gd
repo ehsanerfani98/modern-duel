@@ -1,7 +1,7 @@
 class_name UiTheme
 extends RefCounted
-## Shared theme for the whole game. All visuals are built with Godot's own
-## resources (StyleBoxFlat, SystemFont) and no external asset files.
+## Shared theme for the whole game. Typography uses the bundled Vazirmatn
+## (Vazir) font files; every other visual is built with Godot resources.
 
 const BG := Color("050912")
 const PANEL := Color("0a1524")
@@ -29,7 +29,11 @@ const TYPE_COLORS := {
 
 const FA_DIGITS: PackedStringArray = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
 
-static var _shared_font: SystemFont
+const FONT_REGULAR_PATH := "res://assets/fonts/Vazirmatn-Regular.ttf"
+const FONT_BOLD_PATH := "res://assets/fonts/Vazirmatn-SemiBold.ttf"
+
+static var _shared_font: FontFile
+static var _shared_bold_font: FontFile
 
 static func fa_number(value: int) -> String:
 	var text := str(value)
@@ -45,18 +49,15 @@ static func fa_number(value: int) -> String:
 static func type_color(kind: int) -> Color:
 	return TYPE_COLORS.get(kind, ACCENT)
 
-static func build_font() -> SystemFont:
+static func build_font() -> FontFile:
 	if _shared_font == null:
-		_shared_font = SystemFont.new()
-		_shared_font.font_names = PackedStringArray(["Vazirmatn", "Segoe UI", "Tahoma", "Noto Sans Arabic", "Noto Naskh Arabic", "Arial"])
-		_shared_font.allow_system_fallback = true
+		_shared_font = load(FONT_REGULAR_PATH) as FontFile
 	return _shared_font
 
-static func build_font_bold() -> SystemFont:
-	# Keep the same fallback chain as the regular UI font. Forcing font_weight
-	# on SystemFont selects a face without Persian glyphs on some Windows
-	# setups, so emphasis is carried by size, colour and outlines instead.
-	return build_font()
+static func build_font_bold() -> FontFile:
+	if _shared_bold_font == null:
+		_shared_bold_font = load(FONT_BOLD_PATH) as FontFile
+	return _shared_bold_font
 
 static func flat_style(bg: Color, radius: int, border: int, border_color: Color, pad_h: int, pad_v: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

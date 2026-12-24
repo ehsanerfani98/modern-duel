@@ -48,15 +48,24 @@ var _vis_event_title: Label
 var _vis_event_text: Label
 var _vis_status_label: Label
 var _vis_pressure_label: Label
-var _vis_log_label: Label
-var _vis_log_panel: PanelContainer
 var _vis_center_panel: Panel
 var _vis_center_box: VBoxContainer
+var _vis_hand_button: Button
+var _vis_hand_popup: Control
+var _vis_hand_dim: ColorRect
+var _vis_hand_panel: Panel
+var _vis_popup_title: Label
+var _vis_popup_hint: Label
+var _vis_popup_energy: Label
+var _vis_popup_play_button: Button
+var _vis_popup_close_button: Button
+var _vis_popup_cards_layer: Control
+var _vis_popup_open := false
 var _vis_end_turn: Button
 var _vis_next_round: Button
 var _vis_back: Button
 var _vis_surrender: Button
-var _selected_visual_id := ""
+var _selected_visual_index := -1
 var _last_console_index := 0
 
 @onready var _round_label: Label = %RoundLabel
@@ -155,7 +164,7 @@ func _on_turn_started(_player_index: int, turn_number: int) -> void:
 	if ai != null and _player_index == ai.player_index:
 		_set_status("نوبت هوش مصنوعی — در حال تصمیم‌گیری...")
 	elif player != null:
-		_set_status("نوبت %s — یک کارت کشید. روی کارت بزن تا بازی شود." % player.display_name)
+		_set_status("نوبت %s — روی دکمهٔ «دست کارت‌ها» بزن و کارتت را انتخاب کن." % player.display_name)
 	_refresh()
 
 func _on_phase_changed(_phase: TurnManager.TurnPhase) -> void:
@@ -384,6 +393,7 @@ func _play_card(card: CardData) -> void:
 # ---------------- Reaction window ----------------
 
 func _on_reaction_window_opened(info: Dictionary) -> void:
+	_close_hand_popup()
 	var responder := int(info.get("responder", -1))
 	if ai != null and responder == ai.player_index:
 		# The AI answers its own reaction window; never show AI controls to the human.
@@ -547,7 +557,6 @@ func _rebuild_log() -> void:
 		label.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 		_log_list.add_child(label)
 	call_deferred("_scroll_log_to_end")
-	_refresh_visual_log()
 
 func _scroll_log_to_end() -> void:
 	if not is_instance_valid(_log_scroll):
@@ -744,24 +753,28 @@ func _build_tactical_view() -> void:
 	_vis_center_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_vis_center_box.add_theme_constant_override("separation", 0)
 	_visual_ui.add_child(_vis_center_box)
-	_vis_round_label = _make_visual_label("راند ۱ از ۳  •  نوبت ۱", 19, UiTheme.ENERGY, true)
-	_vis_phase_label = _make_visual_label("فاز: —", 14, UiTheme.CYAN, false)
-	_vis_event_title = _make_visual_label("رویداد محیطی: —", 13, Color("ffd166"), true)
-	_vis_event_text = _make_visual_label("", 10, UiTheme.TEXT_MUTED, false)
+	_vis_round_label = _make_visual_label("راند ۱ از ۳  •  نوبت ۱", 20, UiTheme.ENERGY, true)
+	_vis_phase_label = _make_visual_label("فاز: —", 16, UiTheme.CYAN, false)
+	_vis_event_title = _make_visual_label("رویداد محیطی: —", 15, Color("ffd166"), true)
+	_vis_event_text = _make_visual_label("", 17, Color(0.76, 0.88, 0.97, 0.96), false)
 	_vis_event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_vis_event_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_vis_event_text.max_lines_visible = 2
+	_vis_event_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vis_event_text.add_theme_color_override("font_outline_color", Color(0.01, 0.025, 0.045, 0.96))
+	_vis_event_text.add_theme_constant_override("outline_size", 5)
 	_vis_center_box.add_child(_vis_round_label)
 	_vis_center_box.add_child(_vis_phase_label)
 	_vis_center_box.add_child(_vis_event_title)
-	_vis_center_box.add_child(_vis_event_text)
+	# The long environment description lives on a wide one/two-line ribbon
+	# below the headers instead of being squeezed into the narrow round chip.
+	_visual_ui.add_child(_vis_event_text)
 
-	# Drifting golden action toast just above the hand fan.
-	_vis_status_label = _make_visual_label("", 13, Color(1.0, 0.86, 0.56, 0.96), true)
+	# Golden action toast above the bottom action dock.
+	_vis_status_label = _make_visual_label("", 20, Color(1.0, 0.86, 0.56, 0.98), true)
 	_vis_status_label.name = "ActionToast"
 	_vis_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_vis_status_label.add_theme_color_override("font_outline_color", Color(0.01, 0.025, 0.045, 0.95))
-	_vis_status_label.add_theme_constant_override("outline_size", 4)
+	_vis_status_label.add_theme_constant_override("outline_size", 6)
 	_visual_ui.add_child(_vis_status_label)
 
 	# Bottom-left owner console: weapon/ammo then energy/deck/discard.
@@ -772,56 +785,96 @@ func _build_tactical_view() -> void:
 	_resource_panel.name = "ResourceConsole"
 	_visual_ui.add_child(_resource_panel)
 
-	# Bottom-right: time pressure, battle feed and the main End Turn action.
-	_vis_pressure_label = _make_visual_label("", 11, UiTheme.TEXT_MUTED, false)
+	# Pressure warning: hidden until the environmental pressure really matters.
+	_vis_pressure_label = _make_visual_label("", 16, UiTheme.TEXT_MUTED, true)
 	_vis_pressure_label.name = "LimitReadout"
 	_vis_pressure_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vis_pressure_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vis_pressure_label.add_theme_color_override("font_outline_color", Color(0.04, 0.01, 0.02, 0.95))
+	_vis_pressure_label.add_theme_constant_override("outline_size", 5)
+	_vis_pressure_label.visible = false
 	_visual_ui.add_child(_vis_pressure_label)
 
-	_vis_log_panel = PanelContainer.new()
-	_vis_log_panel.name = "BattleFeedPanel"
-	_vis_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var feed_style := StyleBoxFlat.new()
-	feed_style.bg_color = Color(0.028, 0.052, 0.09, 0.90)
-	feed_style.set_corner_radius_all(12)
-	feed_style.set_border_width_all(1)
-	feed_style.border_color = Color(0.26, 0.45, 0.62, 0.28)
-	feed_style.content_margin_left = 12
-	feed_style.content_margin_right = 12
-	feed_style.content_margin_top = 6
-	feed_style.content_margin_bottom = 6
-	_vis_log_panel.add_theme_stylebox_override("panel", feed_style)
-	_visual_ui.add_child(_vis_log_panel)
-	_vis_log_label = _make_visual_label("", 11, Color(0.67, 0.81, 0.92, 0.9), false)
-	_vis_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_vis_log_label.max_lines_visible = 5
-	_vis_log_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_vis_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vis_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_vis_log_label.clip_text = true
-	_vis_log_panel.add_child(_vis_log_label)
-
-	_vis_end_turn = _make_visual_button("پایان نوبت  ❯❯", UiTheme.CYAN, 25, true)
+	_vis_end_turn = _make_visual_button("پایان نوبت", UiTheme.CYAN, 29, true)
 	_vis_end_turn.name = "NeonEndTurn"
 	_vis_end_turn.pressed.connect(_on_end_turn_pressed)
 	_visual_ui.add_child(_vis_end_turn)
-	_vis_next_round = _make_visual_button("راند بعدی  ❯", UiTheme.ENERGY, 22, true)
+	_vis_next_round = _make_visual_button("راند بعدی  »", UiTheme.ENERGY, 25, true)
 	_vis_next_round.name = "NeonNextRound"
 	_vis_next_round.pressed.connect(_on_next_round_pressed)
 	_vis_next_round.visible = false
 	_visual_ui.add_child(_vis_next_round)
-	_vis_back = _make_visual_button("منو", UiTheme.TEXT_MUTED, 13, false)
+	_vis_back = _make_visual_button("منو", UiTheme.TEXT_MUTED, 15, false)
 	_vis_back.name = "NeonBack"
 	_vis_back.pressed.connect(func() -> void: navigate_requested.emit("menu"))
 	_visual_ui.add_child(_vis_back)
-	_vis_surrender = _make_visual_button("تسلیم", UiTheme.DANGER, 13, false)
+	_vis_surrender = _make_visual_button("تسلیم", UiTheme.DANGER, 15, false)
 	_vis_surrender.name = "NeonSurrender"
 	_vis_surrender.pressed.connect(_on_surrender_pressed)
 	_visual_ui.add_child(_vis_surrender)
 
+	# The only hand representation in the arena is one big, obvious dock button.
+	_vis_hand_button = _make_visual_button("دست کارت‌ها  •  ۰ کارت", UiTheme.ENERGY, 26, true)
+	_vis_hand_button.name = "NeonHandButton"
+	_vis_hand_button.pressed.connect(_on_hand_button_pressed)
+	_visual_ui.add_child(_vis_hand_button)
+	_build_hand_popup()
+
 	resized.connect(_on_visual_resized)
 	_layout_tactical_view()
+
+func _build_hand_popup() -> void:
+	_vis_hand_popup = Control.new()
+	_vis_hand_popup.name = "HandPopup"
+	_vis_hand_popup.visible = false
+	_vis_hand_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	_vis_hand_popup.z_index = 180
+	_vis_hand_popup.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_visual_ui.add_child(_vis_hand_popup)
+
+	_vis_hand_dim = ColorRect.new()
+	_vis_hand_dim.name = "Dim"
+	_vis_hand_dim.color = Color(0.004, 0.012, 0.028, 0.84)
+	_vis_hand_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_vis_hand_dim.gui_input.connect(_on_hand_dim_gui_input)
+	_vis_hand_popup.add_child(_vis_hand_dim)
+
+	_vis_hand_panel = Panel.new()
+	_vis_hand_panel.name = "HandPanel"
+	_vis_hand_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.068, 0.118, 0.992)
+	panel_style.set_corner_radius_all(24)
+	panel_style.set_border_width_all(2)
+	panel_style.border_color = Color(0.3, 0.74, 0.94, 0.62)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
+	panel_style.shadow_size = 28
+	panel_style.shadow_offset = Vector2(0, 8)
+	_vis_hand_panel.add_theme_stylebox_override("panel", panel_style)
+	_vis_hand_popup.add_child(_vis_hand_panel)
+
+	_vis_popup_title = _make_visual_label("دسته کارت‌ها", 31, UiTheme.TEXT, true)
+	_vis_hand_panel.add_child(_vis_popup_title)
+	_vis_popup_energy = _make_visual_label("", 19, UiTheme.ENERGY, true)
+	_vis_popup_energy.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_vis_hand_panel.add_child(_vis_popup_energy)
+	_vis_popup_close_button = _make_visual_button("بستن", UiTheme.DANGER, 18, false)
+	_vis_popup_close_button.pressed.connect(_on_hand_popup_close_pressed)
+	_vis_hand_panel.add_child(_vis_popup_close_button)
+
+	_vis_popup_cards_layer = Control.new()
+	_vis_popup_cards_layer.name = "PopupCards"
+	_vis_popup_cards_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vis_hand_panel.add_child(_vis_popup_cards_layer)
+
+	_vis_popup_hint = _make_visual_label("", 18, UiTheme.TEXT_MUTED, false)
+	_vis_popup_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vis_popup_hint.max_lines_visible = 1
+	_vis_popup_hint.clip_text = true
+	_vis_hand_panel.add_child(_vis_popup_hint)
+	_vis_popup_play_button = _make_visual_button("بازی کارت انتخاب‌شده", UiTheme.CYAN, 23, true)
+	_vis_popup_play_button.pressed.connect(_on_popup_play_pressed)
+	_vis_hand_panel.add_child(_vis_popup_play_button)
 
 func _make_visual_label(text: String, font_size: int, color: Color, bold: bool = false) -> Label:
 	var label := Label.new()
@@ -882,7 +935,6 @@ func _make_visual_button(text: String, accent: Color, font_size: int, primary: b
 
 func _on_visual_resized() -> void:
 	_layout_tactical_view()
-	_layout_visual_hand()
 
 func _layout_tactical_view() -> void:
 	if _visual_ui == null:
@@ -891,57 +943,106 @@ func _layout_tactical_view() -> void:
 	var h := maxf(size.y, 540.0)
 	_visual_ui.position = Vector2.ZERO
 	_visual_ui.size = Vector2(w, h)
-	var arena := Rect2(24.0, 104.0, w - 48.0, h - 104.0 - 224.0)
-	var cy := arena.position.y + arena.size.y * 0.50 + 8.0
-	var player_pos := Vector2(w * 0.205, cy)
-	var enemy_pos := Vector2(w * 0.795, cy)
+	# A tall clear arena sits above one compact bottom dock. The old right-side
+	# battle feed and the on-stage hand fan are intentionally gone.
+	var dock_top := h - 126.0
+	var arena := Rect2(20.0, 114.0, w - 40.0, maxf(240.0, dock_top - 114.0 - 6.0))
+	var cy := arena.get_center().y
+	var player_pos := Vector2(w * 0.22, cy)
+	var enemy_pos := Vector2(w * 0.78, cy)
 	_vfx_backdrop.set("arena_rect", arena)
 	_vfx_backdrop.set("player_pos", player_pos)
 	_vfx_backdrop.set("enemy_pos", enemy_pos)
 	_vfx_backdrop.queue_redraw()
+	var actor_scale := clampf(h / 720.0, 0.82, 1.25) * 1.20
 	_actors[0].position = player_pos
 	_actors[1].position = enemy_pos
+	_actors[0].scale = Vector2(actor_scale, actor_scale)
+	_actors[1].scale = Vector2(actor_scale, actor_scale)
 	if _vfx.fx_layer == null:
 		_vfx.setup(_fx_layer, player_pos, enemy_pos)
 	else:
 		_vfx.set_actor_positions(player_pos, enemy_pos)
 
-	_player_hud.position = Vector2(20, 8)
-	_player_hud.size = Vector2(480, 90)
-	_enemy_hud.position = Vector2(w - 20 - 480, 8)
-	_enemy_hud.size = Vector2(480, 90)
-	_vis_center_panel.position = Vector2(w * 0.5 - 139.0, 6)
-	_vis_center_panel.size = Vector2(278, 94)
-	_vis_center_box.position = Vector2(w * 0.5 - 137.0, 8)
-	_vis_center_box.size = Vector2(274, 90)
-	_vis_status_label.position = Vector2(w * 0.5 - 350.0, arena.position.y + 4.0)
-	_vis_status_label.size = Vector2(700, 24)
+	# Big readable HUDs: drawn at a 420x90 local design size then scaled up.
+	var hud_scale := clampf((w - 32.0 - 236.0) / (2.0 * 420.0), 0.82, 1.18)
+	var hud_visual_w := 420.0 * hud_scale
+	_player_hud.position = Vector2(16.0, 8.0)
+	_player_hud.size = Vector2(420.0, 90.0)
+	_player_hud.scale = Vector2(hud_scale, hud_scale)
+	_enemy_hud.position = Vector2(w - 16.0 - hud_visual_w, 8.0)
+	_enemy_hud.size = Vector2(420.0, 90.0)
+	_enemy_hud.scale = Vector2(hud_scale, hud_scale)
+	var center_w := clampf(w - 2.0 * (hud_visual_w + 24.0), 190.0, 250.0)
+	_vis_center_panel.position = Vector2(w * 0.5 - center_w * 0.5, 6.0)
+	_vis_center_panel.size = Vector2(center_w, 108.0)
+	_vis_center_box.position = Vector2(w * 0.5 - center_w * 0.5 + 2.0, 8.0)
+	_vis_center_box.size = Vector2(center_w - 4.0, 103.0)
 
-	# Left owner console.
-	var button_y := h - 10.0 - 30.0
-	_vis_back.position = Vector2(18, button_y)
-	_vis_back.size = Vector2(92, 30)
-	_vis_surrender.position = Vector2(116, button_y)
-	_vis_surrender.size = Vector2(106, 30)
-	var res_bottom := button_y - 6.0
-	_resource_panel.position = Vector2(18, res_bottom - 62.0)
-	_resource_panel.size = Vector2(204, 62)
-	_weapon_panel.position = Vector2(18, res_bottom - 62.0 - 6.0 - 116.0)
-	_weapon_panel.size = Vector2(204, 116)
+	# One toast line above the dock; pressure warning only when active.
+	_vis_status_label.position = Vector2(w * 0.5 - 325.0, dock_top - 42.0)
+	_vis_status_label.size = Vector2(650.0, 32.0)
+	_vis_event_text.position = Vector2(w * 0.5 - 390.0, arena.position.y + 3.0)
+	_vis_event_text.size = Vector2(780.0, 42.0)
+	_vis_pressure_label.position = Vector2(w * 0.5 - 390.0, arena.position.y + 4.0)
+	_vis_pressure_label.size = Vector2(780.0, 42.0)
 
-	# Right feed / controls.
-	var right_w := 294.0
-	var right_x := w - 16.0 - right_w
-	_vis_end_turn.position = Vector2(right_x, h - 10.0 - 64.0)
-	_vis_end_turn.size = Vector2(right_w, 64)
-	_vis_log_panel.position = Vector2(right_x, _vis_end_turn.position.y - 8.0 - 100.0)
-	_vis_log_panel.size = Vector2(right_w, 100)
-	_vis_pressure_label.position = Vector2(right_x, _vis_log_panel.position.y - 6.0 - 34.0)
-	_vis_pressure_label.size = Vector2(right_w, 34)
+	# Bottom dock: two large loadout readouts on the left, a single obvious
+	# hand-deck button in the middle, and the End Turn action on the right.
+	var dock_y := dock_top + 0.0
+	_weapon_panel.position = Vector2(20.0, dock_y)
+	_weapon_panel.size = Vector2(300.0, 108.0)
+	_resource_panel.position = Vector2(328.0, dock_y)
+	_resource_panel.size = Vector2(190.0, 108.0)
+	var right_w := 268.0
+	var right_x := w - 20.0 - right_w
+	_vis_end_turn.position = Vector2(right_x, h - 22.0 - 90.0)
+	_vis_end_turn.size = Vector2(right_w, 90.0)
+	var small_y := _vis_end_turn.position.y - 8.0 - 38.0
+	_vis_back.position = Vector2(right_x, small_y)
+	_vis_back.size = Vector2(128.0, 38.0)
+	_vis_surrender.position = Vector2(right_x + 140.0, small_y)
+	_vis_surrender.size = Vector2(128.0, 38.0)
+	var left_end := 518.0
+	var hand_w := minf(372.0, right_x - left_end - 28.0)
+	hand_w = maxf(220.0, hand_w)
+	_vis_hand_button.position = Vector2((left_end + right_x) * 0.5 - hand_w * 0.5, dock_y + 4.0)
+	_vis_hand_button.size = Vector2(hand_w, 100.0)
 
-	# Centered action for the next round, over the arena when visible.
-	_vis_next_round.position = Vector2(w * 0.5 - 140.0, arena.get_center().y - 28.0)
-	_vis_next_round.size = Vector2(280, 56)
+	_vis_next_round.position = Vector2(w * 0.5 - 155.0, arena.get_center().y - 32.0)
+	_vis_next_round.size = Vector2(310, 64)
+	_layout_hand_popup()
+
+func _layout_hand_popup() -> void:
+	if _vis_hand_popup == null:
+		return
+	var w := maxf(size.x, 960.0)
+	var h := maxf(size.y, 540.0)
+	_vis_hand_popup.position = Vector2.ZERO
+	_vis_hand_popup.size = Vector2(w, h)
+	_vis_hand_dim.position = Vector2.ZERO
+	_vis_hand_dim.size = Vector2(w, h)
+	var panel_w := minf(w - 32.0, 1220.0)
+	var panel_h := minf(h - 44.0, 568.0)
+	_vis_hand_panel.position = Vector2((w - panel_w) * 0.5, (h - panel_h) * 0.5)
+	_vis_hand_panel.size = Vector2(panel_w, panel_h)
+	_vis_popup_title.position = Vector2(138.0, 15.0)
+	_vis_popup_title.size = Vector2(panel_w - 276.0, 44.0)
+	_vis_popup_energy.position = Vector2(panel_w - 286.0, 22.0)
+	_vis_popup_energy.size = Vector2(262.0, 34.0)
+	_vis_popup_close_button.position = Vector2(20.0, 18.0)
+	_vis_popup_close_button.size = Vector2(102.0, 46.0)
+	var header_h := 96.0
+	var button_h := 56.0
+	var button_y := panel_h - 18.0 - button_h
+	_vis_popup_play_button.position = Vector2(panel_w * 0.5 - 182.0, button_y)
+	_vis_popup_play_button.size = Vector2(364.0, button_h)
+	var hint_h := 30.0
+	var hint_y := button_y - hint_h - 4.0
+	_vis_popup_hint.position = Vector2(36.0, hint_y)
+	_vis_popup_hint.size = Vector2(panel_w - 72.0, hint_h)
+	_vis_popup_cards_layer.position = Vector2(0.0, header_h)
+	_vis_popup_cards_layer.size = Vector2(panel_w, maxf(120.0, hint_y - header_h - 6.0))
 	_layout_visual_hand()
 
 func _console_player_index() -> int:
@@ -984,126 +1085,196 @@ func _refresh_visual_state() -> void:
 	]
 	_vis_phase_label.text = "فاز: %s" % TurnManager.PHASE_LABELS.get(turn_manager.phase, "بی‌نوبت")
 	_vis_pressure_label.text = _pressure_label.text
-	if match_manager.sudden_death or match_manager.is_pressure_active_for(0) or match_manager.is_pressure_active_for(1):
-		_vis_pressure_label.add_theme_color_override("font_color", Color(1.0, 0.47, 0.50, 0.95))
-	else:
-		_vis_pressure_label.add_theme_color_override("font_color", Color(0.56, 0.70, 0.84, 0.82))
+	var pressure_due := match_manager.sudden_death or match_manager.is_pressure_active_for(0) or match_manager.is_pressure_active_for(1)
+	_vis_pressure_label.visible = pressure_due
+	_vis_event_text.visible = not pressure_due
+	_vis_pressure_label.add_theme_color_override("font_color", Color(1.0, 0.58, 0.60, 0.98) if pressure_due else UiTheme.TEXT_MUTED)
 	_vis_end_turn.disabled = _end_turn_button.disabled
 	_vis_surrender.disabled = _surrender_button.disabled
 	_vis_next_round.visible = _next_round_button.visible
+	_refresh_hand_button_state()
 
 func _visual_hand_player_index() -> int:
 	if ai != null:
 		return GameSession.human_player_index()
 	return turn_manager.active_player_index
 
+func _hand_can_user_act(hand_index: int) -> bool:
+	if hand_index < 0 or hand_index != _visual_hand_player_index():
+		return false
+	if turn_manager.phase != TurnManager.TurnPhase.MAIN:
+		return false
+	if turn_manager.active_player_index != hand_index:
+		return false
+	if ai != null and hand_index != GameSession.human_player_index():
+		return false
+	return true
+
+func _clear_visual_cards() -> void:
+	for view in _visual_cards:
+		var parent := view.get_parent()
+		if parent != null:
+			parent.remove_child(view)
+		view.queue_free()
+	_visual_cards.clear()
+
+func _refresh_hand_button_state() -> void:
+	if _vis_hand_button == null:
+		return
+	var hand_index := _visual_hand_player_index()
+	var count := 0
+	if hand_index >= 0 and hand_index < match_manager.players.size():
+		count = match_manager.players[hand_index].hand.size()
+	var blocked := reaction_manager.is_window_open() or not match_manager.round_active or count == 0
+	if ai != null and _ai_acting:
+		blocked = true
+	if blocked and _vis_popup_open:
+		_close_hand_popup()
+	_vis_hand_button.disabled = blocked
+	_vis_hand_button.text = ("دست کارت‌ها  •  %s کارت" % UiTheme.fa_number(count)) if count > 0 else "دست کارت‌ها خالی است"
+
+func _on_hand_button_pressed() -> void:
+	if _vis_popup_open or _vis_hand_button.disabled:
+		return
+	var hand_index := _visual_hand_player_index()
+	if hand_index < 0 or hand_index >= match_manager.players.size():
+		return
+	if match_manager.players[hand_index].hand.is_empty():
+		return
+	_vis_popup_open = true
+	_vis_hand_popup.visible = true
+	_selected_visual_index = -1
+	_refresh_visual_hand()
+
+func _close_hand_popup() -> void:
+	_vis_popup_open = false
+	if _vis_hand_popup != null:
+		_vis_hand_popup.visible = false
+	_clear_visual_cards()
+	_selected_visual_index = -1
+
+func _on_hand_popup_close_pressed() -> void:
+	_close_hand_popup()
+
+func _on_hand_dim_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_close_hand_popup()
+		accept_event()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _vis_popup_open and event.is_action_pressed("ui_cancel"):
+		_close_hand_popup()
+		get_viewport().set_input_as_handled()
+
 func _refresh_visual_hand() -> void:
 	if _visual_ui == null:
 		return
-	for view in _visual_cards:
-		_visual_ui.remove_child(view)
-		view.queue_free()
-	_visual_cards.clear()
-	var hand_index := _visual_hand_player_index()
-	if hand_index < 0 or hand_index >= match_manager.players.size() or not match_manager.round_active or reaction_manager.is_window_open():
+	_refresh_hand_button_state()
+	if not _vis_popup_open:
+		_clear_visual_cards()
 		return
-	if ai != null and _ai_acting:
+	var hand_index := _visual_hand_player_index()
+	if hand_index < 0 or hand_index >= match_manager.players.size() or not match_manager.round_active or reaction_manager.is_window_open() or (ai != null and _ai_acting):
+		_close_hand_popup()
+		_refresh_hand_button_state()
 		return
 	var player: PlayerState = match_manager.players[hand_index]
-	var can_user_act := turn_manager.phase == TurnManager.TurnPhase.MAIN and turn_manager.active_player_index == hand_index
-	if ai != null and hand_index != GameSession.human_player_index():
-		can_user_act = false
-	var has_selected := false
-	for card in player.hand:
+	if player.hand.is_empty():
+		_close_hand_popup()
+		_refresh_hand_button_state()
+		return
+	_clear_visual_cards()
+	var can_user_act := _hand_can_user_act(hand_index)
+	for i in player.hand.size():
+		var card: CardData = player.hand[i]
 		var view := NeonHandCard.new()
-		_visual_ui.add_child(view)
+		_vis_popup_cards_layer.add_child(view)
 		var check := combat_resolver.can_play(hand_index, card)
 		view.present(card, can_user_act and bool(check.get("ok", false)))
-		view.hovered.connect(_on_visual_card_hovered)
-		view.activated.connect(_on_visual_card_activated)
+		view.activated.connect(_on_visual_card_activated.bind(i))
 		_visual_cards.append(view)
-		if card.id == _selected_visual_id:
-			has_selected = true
-	if _visual_cards.is_empty():
-		_selected_visual_id = ""
-		return
-	if not has_selected:
-		# Start with a dramatic centre card pre-selected; prefer a playable one.
-		var middle := _visual_cards.size() / 2
-		_selected_visual_id = _visual_cards[middle].card_id
-		if not _visual_cards[middle].playable:
-			for c in _visual_cards:
-				if c.playable:
-					_selected_visual_id = c.card_id
-					break
+	if _selected_visual_index < 0 or _selected_visual_index >= _visual_cards.size():
+		_selected_visual_index = -1
 	_layout_visual_hand()
+	_update_hand_popup_readouts(hand_index)
 
 func _layout_visual_hand() -> void:
-	if _visual_ui == null or _visual_cards.is_empty():
+	if _vis_popup_cards_layer == null or _visual_cards.is_empty():
 		return
-	var w := size.x
-	var h := size.y
-	var left_edge := 230.0
-	var right_edge := w - 16.0 - 294.0 - 8.0
-	var available := maxf(360.0, right_edge - left_edge)
-	var center_x := (left_edge + right_edge) * 0.5
 	var n := _visual_cards.size()
-	var spacing := minf(158.0, available / float(maxi(1, n)))
-	var total := spacing * float(n - 1)
-	var start_x := center_x - total * 0.5
-	var base_center_y := h - 28.0 - NeonHandCard.CARD_SIZE.y * 0.5
+	var area_w := maxf(120.0, _vis_popup_cards_layer.size.x - 56.0)
+	var area_h := maxf(120.0, _vis_popup_cards_layer.size.y)
+	var card_size := NeonHandCard.CARD_SIZE
+	var gap := 10.0
+	var needed_w := float(n) * card_size.x + float(n - 1) * gap
+	var fit := minf(1.0, minf(area_w / needed_w, area_h / card_size.y))
+	var total_w := needed_w * fit
+	var start_x := (_vis_popup_cards_layer.size.x - total_w) * 0.5
+	var start_y := (area_h - card_size.y * fit) * 0.5
 	for i in n:
 		var card := _visual_cards[i]
-		var t := 0.0 if n == 1 else (float(i) / float(n - 1)) * 2.0 - 1.0
-		var angle := deg_to_rad(7.0) * t
-		var center := Vector2(start_x + spacing * float(i), base_center_y + t * t * 10.0)
-		card.rotation = angle
-		card.scale = Vector2.ONE
-		card.z_index = 20 + i
-		card.position = Vector2(center.x - card.size.x * 0.5, center.y - card.size.y * 0.5)
-		var is_selected := card.card_id == _selected_visual_id
-		card.set_selected(is_selected)
-		if is_selected:
-			card.scale = Vector2(1.14, 1.14)
-			card.position.y -= 24.0
-			card.z_index = 80
+		card.rotation = 0.0
+		card.pivot_offset = card_size * 0.5
+		card.scale = Vector2(fit, fit)
+		card.position = Vector2(start_x + float(i) * (card_size.x + gap) * fit, start_y)
+		card.z_index = 10 + i
+		card.set_selected(i == _selected_visual_index)
 		card.queue_redraw()
 
-func _on_visual_card_hovered(card_id: String) -> void:
-	if _visual_cards.is_empty():
+func _on_visual_card_activated(card_id: String, view_index: int = -1) -> void:
+	if not _vis_popup_open or reaction_manager.is_window_open() or not match_manager.round_active:
 		return
-	if _selected_visual_id == card_id:
+	if view_index < 0:
+		for i in _visual_cards.size():
+			if _visual_cards[i].card_id == card_id:
+				view_index = i
+				break
+	if view_index < 0 or view_index >= _visual_cards.size():
 		return
-	_selected_visual_id = card_id
+	_selected_visual_index = view_index
 	_layout_visual_hand()
+	_update_hand_popup_readouts(_visual_hand_player_index())
 
-func _on_visual_card_activated(card_id: String) -> void:
-	if reaction_manager.is_window_open() or not match_manager.round_active:
+func _update_hand_popup_readouts(hand_index: int) -> void:
+	if not _vis_popup_open or hand_index < 0 or hand_index >= match_manager.players.size():
 		return
-	if turn_manager.phase != TurnManager.TurnPhase.MAIN:
-		return
-	if ai != null and turn_manager.active_player_index != GameSession.human_player_index():
-		return
-	if _selected_visual_id != card_id:
-		_selected_visual_id = card_id
-		_layout_visual_hand()
-		return
-	_on_hand_card_clicked(card_id)
+	var player: PlayerState = match_manager.players[hand_index]
+	_vis_popup_energy.text = "انرژی: %s از %s" % [UiTheme.fa_number(player.energy), UiTheme.fa_number(player.max_energy)]
+	var can_act := _hand_can_user_act(hand_index)
+	var selected_view: NeonHandCard = null
+	if _selected_visual_index >= 0 and _selected_visual_index < _visual_cards.size():
+		selected_view = _visual_cards[_selected_visual_index]
+	if not can_act:
+		_vis_popup_hint.text = "اکنون نوبت حریف است؛ فقط می‌توانی کارت‌ها را ببینی."
+		_vis_popup_play_button.disabled = true
+	elif selected_view == null:
+		_vis_popup_hint.text = "روی یکی از کارت‌ها بزن تا انتخاب شود."
+		_vis_popup_play_button.disabled = true
+	elif not selected_view.playable:
+		_vis_popup_hint.text = "این کارت اکنون قابل بازی نیست؛ کارت دیگری را انتخاب کن."
+		_vis_popup_play_button.disabled = true
+	else:
+		var card := CardDB.get_by_id(selected_view.card_id)
+		var card_name := card.name if card != null else "کارت"
+		_vis_popup_hint.text = "«%s» انتخاب شد؛ برای اجرا دکمهٔ بازی کارت را بزن." % card_name
+		_vis_popup_play_button.disabled = false
 
-func _refresh_visual_log() -> void:
-	if _vis_log_label == null:
+func _on_popup_play_pressed() -> void:
+	if not _vis_popup_open:
 		return
-	if _log_lines.is_empty():
-		_vis_log_label.text = "• گزارش نبرد آماده است"
+	var hand_index := _visual_hand_player_index()
+	if not _hand_can_user_act(hand_index):
+		_update_hand_popup_readouts(hand_index)
 		return
-	var start := maxi(0, _log_lines.size() - 3)
-	var lines: Array[String] = []
-	for i in range(start, _log_lines.size()):
-		var line := _log_lines[i]
-		if line.length() > 104:
-			line = line.left(102) + "…"
-		lines.append("• " + line)
-	_vis_log_label.text = "\n".join(lines)
+	var selected_view: NeonHandCard = null
+	if _selected_visual_index >= 0 and _selected_visual_index < _visual_cards.size():
+		selected_view = _visual_cards[_selected_visual_index]
+	if selected_view == null or not selected_view.playable:
+		_update_hand_popup_readouts(hand_index)
+		return
+	var chosen_id := selected_view.card_id
+	_close_hand_popup()
+	_on_hand_card_clicked(chosen_id)
 
 func _actor_for(index: int) -> DuelistActor:
 	if index < 0 or index >= _actors.size():

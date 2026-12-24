@@ -39,20 +39,22 @@ func _draw() -> void:
 	while y < r.end.y:
 		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.45, 0.6, 0.9, 0.07), 1.0)
 		y += GRID
-	# center markings
-	var c := arena_rect.get_center()
-	draw_arc(c, 92.0, 0.0, TAU, 64, Color(0.5, 0.65, 0.9, 0.12), 1.5, true)
-	draw_arc(c, 94.0, 0.0, TAU, 64, Color(0.5, 0.65, 0.9, 0.06), 5.0, true)
-	draw_line(c + Vector2(-14, 0), c + Vector2(14, 0), Color(0.6, 0.75, 1.0, 0.25), 2.0)
-	draw_line(c + Vector2(0, -14), c + Vector2(0, 14), Color(0.6, 0.75, 1.0, 0.25), 2.0)
-	# dashed midline between the two markers
-	var mid := (player_pos + enemy_pos) * 0.5
+	# Center markings. Circle, crosshair and dashed line share the exact same
+	# midpoint between the two duelists (no asymmetric offset / vertical drift).
+	var c := (player_pos + enemy_pos) * 0.5
+	draw_arc(c, 106.0, 0.0, TAU, 72, Color(0.5, 0.65, 0.9, 0.16), 1.8, true)
+	draw_arc(c, 108.0, 0.0, TAU, 72, Color(0.5, 0.65, 0.9, 0.07), 5.0, true)
+	draw_line(c + Vector2(-16, 0), c + Vector2(16, 0), Color(0.6, 0.75, 1.0, 0.30), 2.0, true)
+	draw_line(c + Vector2(0, -16), c + Vector2(0, 16), Color(0.6, 0.75, 1.0, 0.30), 2.0, true)
+	# Symmetric centred dashes along the perpendicular bisector of the duelists.
 	var dir := (enemy_pos - player_pos).normalized()
 	var perp := dir.orthogonal()
-	var d := -110.0
-	while d < 110.0:
-		draw_line(mid + perp * d + dir * 26.0, mid + perp * minf(d + 12.0, 110.0) + dir * 26.0, Color(0.65, 0.75, 1.0, 0.18), 2.0)
-		d += 24.0
+	var dash_half := 6.5
+	var dash_step := 25.0
+	var dash_count := 6
+	for i in range(-dash_count, dash_count + 1):
+		var offset := float(i) * dash_step
+		draw_line(c + perp * (offset - dash_half), c + perp * (offset + dash_half), Color(0.65, 0.75, 1.0, 0.22), 2.0, true)
 	# corner brackets
 	var bl := 22.0
 	var bc := Color(0.5, 0.7, 1.0, 0.35)

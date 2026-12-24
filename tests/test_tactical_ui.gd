@@ -26,6 +26,11 @@ func _test_landscape_project_settings() -> void:
 
 func _test_vfx_library_and_coverage() -> void:
 	_check(EffectRegistry.total_effects() == 30, "all 30 original vfx-2d effects are registered")
+	_check(BaseVfx.REDRAW_INTERVAL >= 1.0 / 30.0, "VFX repaint is throttled to at most 30 Hz while timelines stay real-time")
+	var particle_probe := BaseVfx.new()
+	var sampled_particles := particle_probe.make_particles(100, Vector2.ZERO, Vector2.RIGHT, 0.6, 20.0, 80.0, 0.3, 0.6, 2.0, 5.0, Color.WHITE, Color.WHITE)
+	_check(sampled_particles.size() < 100 and sampled_particles.size() >= 60, "particle counts are reduced for performance without gutting the effects")
+	particle_probe.free()
 	var registry_ids := {}
 	for category in EffectRegistry.CATEGORIES:
 		for entry in category.effects:
@@ -139,38 +144,98 @@ func _test_tactical_battle_view() -> void:
 	_check(not screen._enemy_hud.view.has("ammo"), "opponent header stays public: no hidden ammo leaked into its view")
 	_check(screen._weapon_panel.view.has("ammo"), "bottom-left weapon console is owner-only and shows ammo")
 	_check(screen._resource_panel.view.has("deck_count") and screen._resource_panel.view.has("discard_count"), "resource console shows deck and discard counters")
-	_check(screen._vis_log_label.get_global_rect().size.y > 10.0 and screen._vis_log_label.text.length() > 0, "last-events feed is visible and populated")
+	_check(not screen.has_method("_refresh_visual_log") and screen.find_child("BattleFeedPanel", true, false) == null, "the right-side battle report has been removed from the scene")
 	_check(screen._vis_status_label.text.length() > 0, "action toast has the latest event text")
-	_check(screen._visual_cards.size() == mm.players[0].hand.size(), "visual hand fan shows every card in the active hand")
-	_check(screen._selected_visual_id != "", "a default card is selected in the fan")
+	var regular_font := UiTheme.build_font()
+	var bold_font := UiTheme.build_font_bold()
+	_check(regular_font is FontFile and regular_font.resource_path.ends_with("Vazirmatn-Regular.ttf"), "regular UI typography uses the bundled Vazir/Vazirmatn font")
+	_check(bold_font is FontFile and bold_font.resource_path.ends_with("Vazirmatn-SemiBold.ttf"), "bold UI typography uses the bundled Vazirmatn SemiBold font")
+	_check(screen.theme.default_font == regular_font, "the game theme itself renders text with Vazirmatn")
+	var duelist_midpoint: Vector2 = (screen._actors[0].position + screen._actors[1].position) * 0.5
+	_check(absf(screen._actors[0].position.y - screen._actors[1].position.y) < 0.001 and absf(screen._actors[0].position.x + screen._actors[1].position.x - screen.size.x) < 0.01, "the two duelists are symmetric around the arena centre line")
+	_check(duelist_midpoint.distance_to(screen._vfx_backdrop.arena_rect.get_center()) < 0.01, "centre circle, crosshair and dashed divider share the arena midpoint")
+	# At rest the stage is intentionally empty of cards: only a big Hand button.
+	_check(not screen._vis_hand_popup.visible and screen._visual_cards.is_empty() and screen._selected_visual_index == -1, "the hand popup starts closed and the battle stage stays clear")
+	_check(screen._vis_hand_button.visible and not screen._vis_hand_button.disabled, "the bottom dock has one enabled Hand button")
+	_check(UiTheme.fa_number(mm.players[0].hand.size()) in screen._vis_hand_button.text, "Hand button shows the live hand count")
+	_check(screen._vis_hand_button.get_global_rect().intersects(screen.get_global_rect()), "Hand button is inside the visible game canvas")
+	_check(NeonHandCard.CARD_SIZE.x >= 176.0 and NeonHandCard.CARD_SIZE.y >= 244.0, "popup card widgets are larger than the old miniature fan cards")
+	_check(screen._weapon_panel.size.x >= 300.0 and screen._resource_panel.size.x >= 190.0, "loadout readouts are enlarged in the bottom dock")
+	_check(screen._actors[0].scale.x > 1.15, "duelists are scaled up into the newly freed arena space")
+
+	# Opening the Hand button creates the separate modal card chooser.
+	var original_hand_size := mm.players[0].hand.size()
+	screen._on_hand_button_pressed()
+	await process_frame
+	_check(screen._vis_popup_open and screen._vis_hand_popup.visible, "pressing Hand opens the separate card popup")
+	_check(screen._visual_cards.size() == original_hand_size, "popup shows every card in the active hand")
+	_check(screen._selected_visual_index == -1 and screen._vis_popup_play_button.disabled, "no card is assumed to be chosen; Play stays disabled until the user selects")
+	# Duplicate card copies are common in a hand. Tapping one copy must highlight
+	# only that physical card, not every copy sharing its card id.
+	var duplicate_pair := Vector2i(-1, -1)
+	for i in screen._visual_cards.size():
+		for j in range(i + 1, screen._visual_cards.size()):
+			if screen._visual_cards[i].card_id == screen._visual_cards[j].card_id:
+				duplicate_pair = Vector2i(i, j)
+				break
+		if duplicate_pair.x != -1:
+			break
+	if duplicate_pair.x != -1:
+		screen._on_visual_card_activated(screen._visual_cards[duplicate_pair.x].card_id, duplicate_pair.x)
+		var duplicate_highlights := 0
+		for card_view in screen._visual_cards:
+			if card_view.selected:
+				duplicate_highlights += 1
+		_check(duplicate_highlights == 1 and screen._selected_visual_index == duplicate_pair.x, "choosing one copy of a duplicate card highlights only that card")
+		screen._selected_visual_index = -1
+		screen._layout_visual_hand()
+		screen._update_hand_popup_readouts(0)
 	var selected_count := 0
 	for card_view in screen._visual_cards:
-		_check(card_view is NeonHandCard, "hand fan is built from NeonHandCard widgets")
+		_check(card_view is NeonHandCard, "popup is built from NeonHandCard widgets")
 		if card_view.selected:
 			selected_count += 1
 		_check(card_view.card_id != "" and card_view.accent != Color.TRANSPARENT, "neon card carries type colour and card data")
-	_check(selected_count == 1, "exactly one enlarged card is highlighted")
+		_check(screen._vis_popup_cards_layer.get_global_rect().encloses(card_view.get_global_rect()), "each enlarged card fits inside the popup card area")
+	_check(selected_count == 0, "nothing is highlighted until the player taps a card")
+	_check(screen._vis_popup_title.get_global_rect().size.x > 0.0 and "دسته" in screen._vis_popup_title.text, "popup has a large, readable hand title")
+	_check(not screen._visual_cards[0].position.is_equal_approx(screen._visual_cards[1].position), "popup cards are laid out in a non-overlapping row")
+	var first_center: Vector2 = screen._visual_cards[0].get_global_rect().get_center()
+	var second_center: Vector2 = screen._visual_cards[1].get_global_rect().get_center()
+	_check(absf(screen._visual_cards[0].rotation) < 0.0001 and absf(screen._visual_cards[1].rotation) < 0.0001, "popup cards are upright and straight instead of a busy rotated fan")
+	_check(second_center.x - first_center.x >= NeonHandCard.CARD_SIZE.x * 0.98, "popup cards keep readable spacing between them")
+	screen._on_hand_popup_close_pressed()
+	await process_frame
+	_check(not screen._vis_hand_popup.visible and screen._visual_cards.is_empty(), "Close hides the popup and clears its card widgets")
 	_check(screen._actors[0].statuses == mm.players[0].statuses and screen._actors[1].statuses == mm.players[1].statuses, "status effects are mirrored onto the character actors")
 
-	# Real card play through the visible fan: select -> confirm target -> human passes reaction.
+	# Real card play through the popup: open -> select -> Play card -> target -> reaction.
 	mm.players[0].hand.clear()
 	mm.players[0].hand.append(CardDB.get_by_id("standard_shot"))
 	mm.players[0].energy = 3
 	mm.players[0].ammo = 3
 	mm.players[1].hand.clear()
 	mm.players[1].reactions_left_this_turn = 1
-	screen._selected_visual_id = ""
+	screen._selected_visual_index = -1
 	screen._refresh()
 	await process_frame
-	_check(screen._visual_cards.size() == 1 and screen._visual_cards[0].card_id == "standard_shot", "refresh rebuilds the visual hand from real hand state")
-	_check(screen._selected_visual_id == "standard_shot", "first visible card becomes selected when nothing was selected")
+	_check(screen._visual_cards.is_empty() and "۱" in screen._vis_hand_button.text, "closed popup keeps no card widgets while Hand button reflects the new hand count")
+	screen._on_hand_button_pressed()
+	await process_frame
+	_check(screen._vis_popup_open and screen._visual_cards.size() == 1 and screen._visual_cards[0].card_id == "standard_shot", "refresh rebuilds popup cards from real hand state when opened")
+	_check(screen._selected_visual_index == -1 and screen._vis_popup_play_button.disabled, "opening with a new hand waits for the player's explicit card choice")
 	var hp_before := mm.players[1].hp
 	screen._on_visual_card_activated("standard_shot")
 	await process_frame
-	_check(screen.get_node("%TargetOverlay").visible, "activating a selected enemy-target card opens the target modal")
+	_check(screen._selected_visual_index == 0 and screen._visual_cards[0].selected, "tapping a card highlights exactly that card")
+	_check(screen._vis_popup_open and not screen._vis_popup_play_button.disabled and CardDB.get_by_id("standard_shot").name in screen._vis_popup_hint.text, "choosing a playable card enables the Play Card action and updates guidance")
+	_check(not screen.get_node("%TargetOverlay").visible, "selecting a card alone does not immediately execute it")
+	screen._on_popup_play_pressed()
+	await process_frame
+	_check(not screen._vis_hand_popup.visible and screen.get_node("%TargetOverlay").visible, "Play Card closes the popup and opens the target modal for an enemy-target card")
 	screen._confirm_target_pressed()
 	await process_frame
-	_check(rm.is_window_open() and screen._visual_cards.is_empty(), "reaction window hides the hand fan while waiting")
+	_check(rm.is_window_open() and screen._visual_cards.is_empty() and screen._vis_hand_button.disabled, "reaction window hides the popup and disables Hand while waiting")
 	screen._on_pass_reaction_pressed()
 	await process_frame
 	_check(int(screen._vfx.play_counts.get("single_shot", 0)) >= 1, "resolving standard_shot triggers the original single_shot VFX")
@@ -183,7 +248,7 @@ func _test_tactical_battle_view() -> void:
 	_check(mm.players[1].hp < hp_before, "test shot still applies real game damage")
 	_check("اجرا شد" in screen._vis_status_label.text, "action toast returns from waiting text to the resolved card result")
 	_check(screen._actors[0].alive and screen._actors[1].alive and screen._actors[1].hp == float(mm.players[1].hp), "actor health mirrors the real player state")
-	_check(screen._visual_cards.is_empty(), "played card leaves the visual fan")
+	_check(screen._visual_cards.is_empty() and not screen._vis_popup_open, "played card leaves the hand and popup stays closed")
 
 	# AI target's Dodge reaction plays the original deflect effect and avoids damage.
 	mm.players[0].hand.clear()
@@ -196,7 +261,6 @@ func _test_tactical_battle_view() -> void:
 	screen._refresh()
 	await process_frame
 	var hp_before_dodge := mm.players[1].hp
-	screen._selected_visual_id = "standard_shot"
 	screen._play_card(CardDB.get_by_id("standard_shot"))
 	await process_frame
 	_check(rm.is_window_open(), "opponent gets a reaction window against the second shot")

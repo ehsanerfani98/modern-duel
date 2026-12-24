@@ -20,6 +20,7 @@ var view: Dictionary = {}
 var is_active := false
 var _time := 0.0
 var _hp_shown := 20.0
+var _anim_accum := 0.0
 
 func configure(hud_accent: Color, hud_side: int, style: int) -> void:
 	accent = hud_accent
@@ -42,10 +43,23 @@ func set_view(new_view: Dictionary, active: bool) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_hp_shown = lerpf(_hp_shown, float(view.get("hp", 0)), 1.0 - exp(-9.0 * delta))
-	if absf(_hp_shown - float(view.get("hp", 0))) < 0.03:
-		_hp_shown = float(view.get("hp", 0))
-	queue_redraw()
+	var hp_target := float(view.get("hp", 0))
+	if absf(_hp_shown - hp_target) >= 0.03:
+		_hp_shown = lerpf(_hp_shown, hp_target, 1.0 - exp(-9.0 * delta))
+		if absf(_hp_shown - hp_target) < 0.03:
+			_hp_shown = hp_target
+		_anim_accum = 0.0
+		queue_redraw()
+		return
+	_hp_shown = hp_target
+	# Only the active team frame (and a critical-health pulse) needs animation.
+	# Idle HUDs are static and avoid a full vector repaint every display frame.
+	var frac := hp_target / maxf(1.0, float(view.get("max_hp", 20)))
+	if is_active or frac < 0.3:
+		_anim_accum += delta
+		if _anim_accum >= 0.05:
+			_anim_accum = fmod(_anim_accum, 0.05)
+			queue_redraw()
 
 func _draw() -> void:
 	var w := size.x

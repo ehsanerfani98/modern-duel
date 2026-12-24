@@ -1,86 +1,66 @@
 class_name WeaponPanel
 extends Control
-## Bottom-left owner-only weapon/ammo/equipment console of the battle HUD.
+## Large, legible owner-only weapon / ammo / equipment readout.
+## Painted on demand (set_view) so the idle dock costs no CPU redraws.
 
 var accent := Color("2ed8ff")
 var view: Dictionary = {}
-var _time := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_process(true)
 
 func set_view(new_view: Dictionary, panel_accent: Color) -> void:
 	view = new_view.duplicate(true)
 	accent = panel_accent
 	queue_redraw()
 
-func _process(delta: float) -> void:
-	_time += delta
-	if visible:
-		queue_redraw()
-
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
+	if w < 20.0 or h < 20.0:
+		return
 	var normal := get_theme_default_font()
 	var bold := UiTheme.build_font_bold()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.06, 0.10, 0.92)
-	sb.set_corner_radius_all(16)
-	sb.set_border_width_all(1)
-	sb.border_color = Color(accent.r, accent.g, accent.b, 0.34)
-	sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.12)
-	sb.shadow_size = 9
-	draw_style_box(sb, Rect2(0, 0, w, h))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.03, 0.06, 0.10, 0.95)
+	plate.set_corner_radius_all(16)
+	plate.set_border_width_all(1)
+	plate.border_color = Color(accent.r, accent.g, accent.b, 0.38)
+	plate.shadow_color = Color(accent.r, accent.g, accent.b, 0.14)
+	plate.shadow_size = 8
+	draw_style_box(plate, Rect2(Vector2.ZERO, Vector2(w, h)))
 
-	# Section title.
-	draw_string(normal, Vector2(14, 20), "تجهیزات عملیاتی", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.56, 0.73, 0.87, 0.9))
-	draw_line(Vector2(14, 27), Vector2(w - 14, 27), Color(accent.r, accent.g, accent.b, 0.16), 1.0)
-
-	# Stylised sidearm illustration.
-	var gun_center := Vector2(57, 58)
-	var gun_col := Color(accent.r, accent.g, accent.b, 0.92)
-	draw_texture_rect(BaseVfx.soft_tex(), Rect2(gun_center.x - 55, gun_center.y - 45, 110, 90), false, Color(accent.r, accent.g, accent.b, 0.15))
-	var slide := PackedVector2Array([
-		gun_center + Vector2(-35, -17), gun_center + Vector2(24, -17), gun_center + Vector2(37, -9),
-		gun_center + Vector2(37, -2), gun_center + Vector2(-35, -2),
-	])
-	draw_colored_polygon(slide, Color(accent.r * 0.23 + 0.03, accent.g * 0.23 + 0.04, accent.b * 0.23 + 0.06, 0.97))
-	draw_polyline(_closed(slide), Color(accent.r, accent.g, accent.b, 0.4), 6.0, true)
-	draw_polyline(_closed(slide), gun_col, 1.8, true)
-	var grip := PackedVector2Array([
-		gun_center + Vector2(-23, -2), gun_center + Vector2(-1, -2), gun_center + Vector2(-8, 27), gun_center + Vector2(-30, 27),
-	])
-	draw_colored_polygon(grip, Color(accent.r * 0.18 + 0.03, accent.g * 0.18 + 0.03, accent.b * 0.18 + 0.05, 0.97))
-	draw_polyline(_closed(grip), gun_col, 1.8, true)
-	draw_polyline(PackedVector2Array([gun_center + Vector2(0, -3), gun_center + Vector2(3, 7), gun_center + Vector2(12, 7), gun_center + Vector2(15, -3)]), Color(accent.r, accent.g, accent.b, 0.7), 1.8, true)
-	draw_line(gun_center + Vector2(-27, -10), gun_center + Vector2(23, -10), Color(0.75, 0.95, 1.0, 0.55), 1.5, true)
-	draw_line(gun_center + Vector2(37, -6), gun_center + Vector2(47, -6), Color(accent.r, accent.g, accent.b, 0.9), 2.2, true)
-
-	# Magazine pips.
-	var ammo := int(view.get("ammo", 0))
-	var capacity := int(view.get("magazine_capacity", 3))
-	var pip_x := 118.0
-	var pip_y := 46.0
-	for i in capacity:
-		var loaded := i < ammo
-		var c := Color("ffd166") if loaded else Color(0.36, 0.46, 0.57, 0.45)
-		if loaded:
-			draw_texture_rect(BaseVfx.soft_tex(), Rect2(pip_x + float(i) * 19.0 - 8, pip_y - 10, 28, 34), false, Color(1.0, 0.8, 0.32, 0.17))
-		draw_rect(Rect2(pip_x + float(i) * 19.0, pip_y, 9, 22), c, true)
-		draw_circle(Vector2(pip_x + float(i) * 19.0 + 4.5, pip_y), 4.5, c)
-	draw_string(bold, Vector2(117, 83), "%s / %s" % [UiTheme.fa_number(ammo), UiTheme.fa_number(capacity)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffe09a"))
-	draw_string(normal, Vector2(158, 82), "مهمات", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.58, 0.73, 0.86, 0.82))
-
-	# Weapon condition and visible equipment.
+	# Title on the left, weapon condition on the right.
+	draw_string(normal, Vector2(16, 25), "تجهیزات عملیاتی", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.66, 0.82, 0.94, 0.95))
 	var state := int(view.get("weapon_state", 0))
 	var state_labels := {0: "سالم", 1: "آسیب‌دیده", 2: "دستکاری‌شده"}
 	var state_colors := {0: Color("58f0b0"), 1: Color("ffd166"), 2: Color("ff607a")}
 	var state_color: Color = state_colors.get(state, Color.WHITE)
-	draw_circle(Vector2(18, 94), 3.2, state_color)
-	draw_string(normal, Vector2(27, 98), "سلاح: %s" % str(state_labels.get(state, "سالم")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, state_color)
+	var state_text := "سلاح: %s" % str(state_labels.get(state, "سالم"))
+	var state_w := normal.get_string_size(state_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	draw_string(normal, Vector2(w - 16.0 - state_w, 25), state_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, state_color)
+	draw_circle(Vector2(w - 16.0 - state_w - 12.0, 20.0), 3.8, state_color)
+	draw_line(Vector2(16, 33), Vector2(w - 16, 33), Color(accent.r, accent.g, accent.b, 0.16), 1.0, true)
 
+	# Big magazine pips.
+	var ammo := int(view.get("ammo", 0))
+	var capacity := clampi(int(view.get("magazine_capacity", 3)), 1, 6)
+	var pip_x := 18.0
+	var pip_y := 43.0
+	for i in capacity:
+		var loaded := i < ammo
+		var c := Color("ffd166") if loaded else Color(0.36, 0.46, 0.57, 0.45)
+		if loaded:
+			draw_texture_rect(BaseVfx.soft_tex(), Rect2(pip_x + float(i) * 24.0 - 9.0, pip_y - 8.0, 32.0, 45.0), false, Color(1.0, 0.8, 0.32, 0.19))
+		draw_rect(Rect2(pip_x + float(i) * 24.0, pip_y, 12.0, 29.0), c, true)
+		draw_circle(Vector2(pip_x + float(i) * 24.0 + 6.0, pip_y), 6.0, c)
+		draw_rect(Rect2(pip_x + float(i) * 24.0 + 2.0, pip_y + 2.0, 2.5, 24.0), Color(1, 1, 1, 0.24), true)
+
+	# Ammo readout (left half) and visible equipment (right half).
+	var ammo_text := "%s / %s" % [UiTheme.fa_number(ammo), UiTheme.fa_number(capacity)]
+	draw_string(bold, Vector2(18, 96), ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("ffe09a"))
+	var ammo_w := bold.get_string_size(ammo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+	draw_string(normal, Vector2(18.0 + ammo_w + 10.0, 93), "مهمات", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.66, 0.80, 0.92, 0.92))
 	var equipment: Array = view.get("equipment", [])
 	var equipment_text := "تجهیزات: —"
 	if not equipment.is_empty():
@@ -88,10 +68,13 @@ func _draw() -> void:
 		for item in equipment:
 			names.append(StatusEffectManager.equipment_display_name(str(item)))
 		equipment_text = "تجهیزات: %s" % "، ".join(names)
-	draw_string(normal, Vector2(14, h - 7), equipment_text, HORIZONTAL_ALIGNMENT_LEFT, w - 28, 11, Color(0.58, 0.73, 0.86, 0.86))
+	equipment_text = _fit_text(equipment_text, normal, 14, maxf(80.0, w - 194.0))
+	draw_string(normal, Vector2(176, 93), equipment_text, HORIZONTAL_ALIGNMENT_LEFT, w - 192, 14, Color(0.66, 0.82, 0.94, 0.94))
 
-func _closed(points: PackedVector2Array) -> PackedVector2Array:
-	var result := PackedVector2Array(points)
-	if result.size() > 0:
-		result.append(result[0])
-	return result
+func _fit_text(text: String, font: Font, font_size: int, max_width: float) -> String:
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
+		return text
+	var result := text
+	while result.length() > 2 and font.get_string_size(result + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+		result = result.left(result.length() - 1)
+	return result + "…"

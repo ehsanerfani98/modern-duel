@@ -15,6 +15,15 @@ const C_GOLD := Color(1.0, 0.82, 0.35)
 const C_ICE := Color(0.62, 0.9, 1.0)
 
 static var _soft_tex: Texture2D
+static var _additive_mat: CanvasItemMaterial
+
+## Procedural effects redraw at 30 Hz instead of the display refresh rate.
+## Their analytic timelines still advance every frame, so timing stays exact.
+const REDRAW_INTERVAL := 1.0 / 30.0
+## Desktop uses 80% of the original particle count; mobile uses a lighter 62%.
+## Keep the signature/feel of each effect while removing redundant tiny motes.
+const PARTICLE_SCALE_DESKTOP := 0.80
+const PARTICLE_SCALE_MOBILE := 0.62
 
 var from := Vector2.ZERO
 var to := Vector2.ZERO
@@ -22,14 +31,16 @@ var dur := 1.0
 var t := 0.0
 var additive := true
 var rng := RandomNumberGenerator.new()
+var _redraw_accum := 0.0
 
 func _ready() -> void:
 	rng.randomize()
 	_init_fx()
 	if additive:
-		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		material = mat
+		if _additive_mat == null:
+			_additive_mat = CanvasItemMaterial.new()
+			_additive_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = _additive_mat
 	z_index = 10
 
 func _process(delta: float) -> void:
@@ -38,7 +49,10 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	tick(delta)
-	queue_redraw()
+	_redraw_accum += delta
+	if _redraw_accum >= REDRAW_INTERVAL:
+		_redraw_accum = fmod(_redraw_accum, REDRAW_INTERVAL)
+		queue_redraw()
 
 func _init_fx() -> void:
 	pass
@@ -164,6 +178,8 @@ static func shape_ngon(n: int, rot: float = 0.0) -> Array:
 
 func make_particles(count: int, origin: Vector2, dir: Vector2, spread: float, spd_min: float, spd_max: float, life_min: float, life_max: float, size_min: float, size_max: float, col_a: Color, col_b: Color, opts: Dictionary = {}) -> Array:
 	var parts: Array = []
+	var quality := PARTICLE_SCALE_MOBILE if OS.has_feature("mobile") else PARTICLE_SCALE_DESKTOP
+	var scaled_count := maxi(2, int(round(float(count) * quality)))
 	var full_circle: bool = opts.get("full", spread < 0.0)
 	var base_ang := dir.angle() if not full_circle else 0.0
 	var delay_max: float = opts.get("delay_max", 0.0)
@@ -171,7 +187,7 @@ func make_particles(count: int, origin: Vector2, dir: Vector2, spread: float, sp
 	var grav: Vector2 = opts.get("grav", Vector2.ZERO)
 	var grow: float = opts.get("grow", -0.6)
 	var jitter: float = opts.get("jitter", 0.0)
-	for i in range(count):
+	for i in range(scaled_count):
 		var ang := base_ang + (rng.randf() * TAU if full_circle else rng.randf_range(-spread, spread))
 		var spd := rng.randf_range(spd_min, spd_max)
 		var p0 := origin

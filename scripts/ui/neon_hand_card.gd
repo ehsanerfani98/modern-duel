@@ -6,7 +6,7 @@ extends Control
 signal hovered(card_id: String)
 signal activated(card_id: String)
 
-const CARD_SIZE := Vector2(152, 208)
+const CARD_SIZE := Vector2(176, 244)
 
 var card_id := ""
 var accent := Color("2ed8ff")
@@ -59,63 +59,63 @@ func _draw() -> void:
 	var aura_alpha := (0.42 if selected else 0.25) * alpha
 
 	# Outer bloom halo.
-	draw_texture_rect(BaseVfx.soft_tex(), Rect2(-25, -20, w + 50, h + 44), false, Color(accent.r, accent.g, accent.b, 0.10 * alpha + (0.08 if selected else 0.0)))
+	draw_texture_rect(BaseVfx.soft_tex(), Rect2(-25, -20, w + 50, h + 44), false, Color(accent.r, accent.g, accent.b, 0.10 * alpha + (0.10 if selected else 0.0)))
 
 	# Dark glass card plate with a type-coloured neon rail.
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.028, 0.05, 0.09, 0.985)
-	plate.set_corner_radius_all(14)
-	plate.set_border_width_all(2 if selected else 1)
+	plate.set_corner_radius_all(18)
+	plate.set_border_width_all(3 if selected else 2)
 	plate.border_color = Color(accent.r, accent.g, accent.b, alpha)
 	plate.shadow_color = Color(accent.r, accent.g, accent.b, aura_alpha)
-	plate.shadow_size = 20 if selected else 12
+	plate.shadow_size = 22 if selected else 12
 	plate.shadow_offset = Vector2(0, 3)
 	draw_style_box(plate, Rect2(0, 0, w, h))
 
 	# Inner luminous frame line and type gradient.
 	var inner := StyleBoxFlat.new()
 	inner.bg_color = Color(accent.r * 0.10, accent.g * 0.10, accent.b * 0.10, 0.38 * alpha)
-	inner.set_corner_radius_all(11)
+	inner.set_corner_radius_all(14)
 	inner.set_border_width_all(1)
 	inner.border_color = Color(accent.r, accent.g, accent.b, 0.18 * alpha)
 	draw_style_box(inner, Rect2(5, 5, w - 10, h - 10))
 	_draw_clipped_corner_glow(w, h, accent, alpha)
-	draw_line(Vector2(18, 118), Vector2(w - 18, 118), Color(accent.r, accent.g, accent.b, 0.34 * alpha), 1.0)
+	draw_line(Vector2(18, 137), Vector2(w - 18, 137), Color(accent.r, accent.g, accent.b, 0.34 * alpha), 1.0)
 
 	# Cost badge.
 	var cost := int(_info.get("cost", 0))
-	var badge_center := Vector2(24, 24)
-	draw_circle(badge_center, 17.0, Color(0.025, 0.045, 0.075, 0.98))
-	draw_arc(badge_center, 17.0, 0.0, TAU, 32, Color(accent.r, accent.g, accent.b, 0.94 * alpha), 2.1, true)
-	draw_arc(badge_center, 20.0, -0.9, 0.15, 10, Color(accent.r, accent.g, accent.b, 0.35 * alpha), 1.1, true)
+	var badge_center := Vector2(28, 28)
+	draw_circle(badge_center, 20.0, Color(0.025, 0.045, 0.075, 0.98))
+	draw_arc(badge_center, 20.0, 0.0, TAU, 36, Color(accent.r, accent.g, accent.b, 0.94 * alpha), 2.4, true)
+	draw_arc(badge_center, 23.5, -0.9, 0.15, 12, Color(accent.r, accent.g, accent.b, 0.35 * alpha), 1.2, true)
 	var cost_text := UiTheme.fa_number(cost)
-	var cw := bold.get_string_size(cost_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	draw_string(bold, Vector2(badge_center.x - cw * 0.5, badge_center.y + 7.0), cost_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.91, 0.60, alpha))
+	var cw := bold.get_string_size(cost_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	draw_string(bold, Vector2(badge_center.x - cw * 0.5, badge_center.y + 8.0), cost_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.91, 0.60, alpha))
 
 	# Target cue in the opposite corner.
 	var target_text := "حریف" if _target == CardData.Target.ENEMY else ("خود" if _target == CardData.Target.SELF else "")
 	if target_text != "":
-		var tw := normal.get_string_size(target_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_string(normal, Vector2(w - 15 - tw, 19), target_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.62, 0.78, 0.92, 0.86 * alpha))
+		var tw := normal.get_string_size(target_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		draw_string(normal, Vector2(w - 17 - tw, 25), target_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.70, 0.85, 0.97, 0.92 * alpha))
 
 	# Holographic class glyph with soft bloom.
-	var glyph_center := Vector2(w * 0.5, 65.0)
-	draw_texture_rect(BaseVfx.soft_tex(), Rect2(glyph_center.x - 50, glyph_center.y - 50, 100, 100), false, Color(accent.r, accent.g, accent.b, 0.18 * alpha))
-	draw_arc(glyph_center, 30.0, 0.0, TAU, 36, Color(accent.r, accent.g, accent.b, 0.16 * alpha), 1.2, true)
-	_draw_glyph(glyph_center, 25.0, Color(accent.r, accent.g, accent.b, 0.96 * alpha), Color(0.03, 0.055, 0.09, 0.98))
+	var glyph_center := Vector2(w * 0.5, 81.0)
+	draw_texture_rect(BaseVfx.soft_tex(), Rect2(glyph_center.x - 58, glyph_center.y - 58, 116, 116), false, Color(accent.r, accent.g, accent.b, 0.18 * alpha))
+	draw_arc(glyph_center, 36.0, 0.0, TAU, 40, Color(accent.r, accent.g, accent.b, 0.18 * alpha), 1.4, true)
+	_draw_glyph(glyph_center, 29.0, Color(accent.r, accent.g, accent.b, 0.96 * alpha), Color(0.03, 0.055, 0.09, 0.98))
 
 	# Kind label.
 	var kind_text := str(_info.get("kind_label", ""))
-	var kw := normal.get_string_size(kind_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	draw_string(normal, Vector2((w - kw) * 0.5, 112.0), kind_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(accent.r, accent.g, accent.b, 0.98 * alpha))
+	var kw := normal.get_string_size(kind_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(normal, Vector2((w - kw) * 0.5, 128.0), kind_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(accent.r, accent.g, accent.b, 0.98 * alpha))
 
 	# Card name, fitted to width.
 	var title_text := str(_info.get("title", ""))
-	var title_size := 18
-	while title_size > 12 and bold.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > w - 24:
+	var title_size := 22
+	while title_size > 15 and bold.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > w - 22:
 		title_size -= 1
 	var title_w := bold.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-	draw_string(bold, Vector2((w - title_w) * 0.5, 139.0), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Color(0.94, 0.98, 1.0, alpha))
+	draw_string(bold, Vector2((w - title_w) * 0.5, 162.0), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Color(0.94, 0.98, 1.0, alpha))
 
 	# Damage / role stripe.
 	var stripe_text := _damage_text
@@ -123,20 +123,20 @@ func _draw() -> void:
 	if stripe_text == "":
 		stripe_text = "ابزار عملیاتی" if kind != CardData.Type.SUPPORT else "پشتیبانی میدانی"
 		stripe_color = Color(accent.r, accent.g, accent.b, 0.95 * alpha)
-	var sw := bold.get_string_size(stripe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	draw_string(bold, Vector2((w - sw) * 0.5, 159.0), stripe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, stripe_color)
+	var sw := bold.get_string_size(stripe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(bold, Vector2((w - sw) * 0.5, 187.0), stripe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, stripe_color)
 
-	# Compact description lines.
-	var lines := _wrap_text(_text, normal, 10, w - 24.0, 3)
-	var ly := 175.0
+	# Larger, readable description lines (three lines fit the taller card).
+	var lines := _wrap_text(_text, normal, 13, w - 22.0, 3)
+	var ly := 205.0
 	for line in lines:
-		var lw := normal.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		draw_string(normal, Vector2((w - lw) * 0.5, ly), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.65, 0.78, 0.90, 0.88 * alpha))
-		ly += 12.0
+		var lw := normal.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(normal, Vector2((w - lw) * 0.5, ly), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.73, 0.85, 0.96, 0.94 * alpha))
+		ly += 14.5
 
 	# Selection top highlight.
 	if selected:
-		draw_arc(Vector2(w * 0.5, 0), w * 0.38, PI * 0.28, PI * 0.72, 24, Color(accent.r, accent.g, accent.b, 0.9), 2.2, true)
+		draw_arc(Vector2(w * 0.5, 0), w * 0.38, PI * 0.28, PI * 0.72, 24, Color(accent.r, accent.g, accent.b, 0.95), 2.6, true)
 
 func _draw_clipped_corner_glow(w: float, h: float, color: Color, alpha: float) -> void:
 	# Small tech corner ticks.

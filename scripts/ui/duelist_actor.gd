@@ -16,6 +16,7 @@ var statuses: Dictionary = {}
 var _pose := ""
 var _pose_t := 0.0
 var _alpha := 1.0
+var _anim_accum := 0.0
 
 func setup_duelist(side_index: int) -> void:
 	duelist_side = side_index
@@ -48,12 +49,35 @@ func play_action(kind: String) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	super._process(delta)
+	# Inlined ArenaMarker state update: the complex vector duelist is redrawn
+	# at 24 Hz while idling instead of forcing the whole scene to repaint at the
+	# display refresh rate every frame. Combat feedback (hit, HP, shield, pose)
+	# still redraws immediately.
+	_time += delta
+	var urgent := false
+	if absf(_hp_shown - hp) > 0.05:
+		_hp_shown = lerpf(_hp_shown, hp, 1.0 - exp(-10.0 * delta))
+		if absf(_hp_shown - hp) < 0.08:
+			_hp_shown = hp
+		urgent = true
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - delta * 5.0)
+		urgent = true
+	if shield_time > 0.0:
+		shield_time = maxf(0.0, shield_time - delta)
+		urgent = true
 	if _pose != "":
 		_pose_t += delta
 		if _pose_t >= 0.48:
 			_pose = ""
 			_pose_t = 0.0
+		urgent = true
+	_anim_accum += delta
+	var interval := 1.0 / 24.0 if alive else 1.0 / 12.0
+	if urgent or _anim_accum >= interval:
+		if _anim_accum >= interval:
+			_anim_accum = fmod(_anim_accum, interval)
+		queue_redraw()
 
 func _a(color: Color, alpha_mul: float = 1.0) -> Color:
 	return Color(color.r, color.g, color.b, color.a * _alpha * alpha_mul)
