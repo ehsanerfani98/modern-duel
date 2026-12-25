@@ -61,6 +61,9 @@ var _vis_popup_play_button: Button
 var _vis_popup_close_button: Button
 var _vis_popup_cards_layer: Control
 var _vis_popup_open := false
+## Last fully resolved action summary. It survives the AI's own status chatter
+## so the human can always read what a shot actually did.
+var _last_result_feedback := ""
 var _vis_end_turn: Button
 var _vis_next_round: Button
 var _vis_back: Button
@@ -456,9 +459,7 @@ func _on_pass_reaction_pressed() -> void:
 func _on_reaction_window_closed(info: Dictionary) -> void:
 	_reaction_overlay_open = false
 	_reaction_overlay.visible = false
-	var card := CardDB.get_by_id(str(info.get("reaction_card_id", "")))
-	if card != null:
-		_set_status("واکنش «%s» بازی شد." % card.name)
+	_append_counterattack_feedback(info)
 	_dispatch_reaction_vfx(info)
 	_refresh()
 	_schedule_ai_step()
@@ -470,7 +471,14 @@ func _process(_delta: float) -> void:
 	if reaction_manager.check_timeout():
 		_reaction_overlay_open = false
 		_reaction_overlay.visible = false
-		_set_status("زمان واکنش تمام شد؛ کارت حل شد.")
+		if _last_result_feedback != "":
+			if _last_result_feedback.contains("\n"):
+				_last_result_feedback += " • زمان واکنش تمام شد"
+			else:
+				_last_result_feedback += "\nزمان واکنش تمام شد؛ حمله بدون واکنش حل شد."
+			_show_action_feedback(_last_result_feedback)
+		else:
+			_set_status("زمان واکنش تمام شد؛ کارت حل شد.")
 		_refresh()
 
 func _refresh_reaction_timer() -> void:
@@ -482,26 +490,12 @@ func _refresh_reaction_timer() -> void:
 func _on_card_resolved(result: Dictionary) -> void:
 	_refresh()
 	_dispatch_vfx_result(result)
-	var resolved_name := ""
-	var resolved_card := CardDB.get_by_id(str(result.get("card_id", "")))
-	if resolved_card != null:
-		resolved_name = resolved_card.name
-		if bool(result.get("jammed", false)):
-			_set_status("سلاح گیر کرد؛ «%s» اجرا نشد." % resolved_name)
-		elif bool(result.get("miss", false)):
-			_set_status("شلیک «%s» خطا رفت." % resolved_name)
-		elif bool(result.get("cancelled", false)):
-			_set_status("«%s» با واکنش خنثی شد." % resolved_name)
-		elif ai != null and int(result.get("actor", -1)) == ai.player_index:
-			_set_status("هوش مصنوعی «%s» را اجرا کرد." % resolved_name)
-		else:
-			_set_status("«%s» اجرا شد." % resolved_name)
+	_last_result_feedback = _format_result_feedback(result)
+	_show_action_feedback(_last_result_feedback)
 	if ai != null and int(result.get("actor", -1)) != GameSession.human_player_index():
 		# Intel gained by the AI is the AI's private information, not a human popup.
 		return
 	var card_id := str(result.get("card_id", ""))
-	if str(result.get("cancel_ability", "")) != "":
-		_set_status("قابلیت کارت لغو شد.")
 	var revealed: Array = result.get("revealed", [])
 	if card_id == "spy" and not revealed.is_empty():
 		var names: Array[String] = []
@@ -514,6 +508,146 @@ func _on_card_resolved(result: Dictionary) -> void:
 		var estimate := str(result.get("ammo_estimate", ""))
 		if estimate != "":
 			_show_intel("تخمین مهمات", "مهمات حریف: %s" % _ammo_label(estimate))
+
+func _show_action_feedback(text: String) -> void:
+	if text == "":
+		return
+	_set_status(text)
+
+func _reaction_display_name(reaction_id: String) -> String:
+	if reaction_id == "":
+		return ""
+	var reaction := CardDB.get_by_id(reaction_id)
+	return reaction.name if reaction != null else reaction_id
+
+## Human-readable combat receipt. It names the reaction, the damage after
+## reductions, shield/HP changes and whether a round was spent, so a zero-damage
+## shot never looks like it was ignored by the game.
+func _format_result_feedback(result: Dictionary) -> String:
+	var card_id := str(result.get("card_id", ""))
+	var card := CardDB.get_by_id(card_id)
+	if card == null:
+		return "نتیجهٔ کارت اعمال شد."
+	var is_attack := card.type == CardData.Type.ATTACK and not card.is_reaction()
+	if not is_attack:
+		var plain := "«%s» اجرا شد." % card.name
+		var effects: Array[String] = []
+		for status_entry in result.get("statuses_applied", []):
+			var status_id := str(status_entry.get("status", ""))
+			if status_id != "":
+				effects.append("%s (%s نوبت)" % [StatusEffectManager.display_name(status_id), UiTheme.fa_number(int(status_entry.get("turns", 1)))])
+		for effect in result.get("effect_results", []):
+			var op := str(effect.get("op", ""))
+			if op == "heal" and int(effect.get("amount", 0)) > 0:
+				effects.append("%s جان بازیابی شد" % UiTheme.fa_number(int(effect.get("amount", 0))))
+			elif op == "shield" and int(effect.get("amount", 0)) > 0:
+				effects.append("%s سپر گرفته شد" % UiTheme.fa_number(int(effect.get("amount", 0))))
+		if int(result.get("drawn", 0)) > 0:
+			effects.append("%s کارت کشیده شد" % UiTheme.fa_number(int(result.get("drawn", 0))))
+		if int(result.get("reloaded", 0)) > 0:
+			effects.append("%s گلوله بارگذاری شد" % UiTheme.fa_number(int(result.get("reloaded", 0))))
+		if str(result.get("stolen", "")) != "":
+			effects.append("%s کارت سرقت شد" % UiTheme.fa_number(int(result.get("stolen_cards", []).size())))
+		if not effects.is_empty():
+			plain = "«%s» اجرا شد: %s" % [card.name, "، ".join(effects)]
+		if str(result.get("cancel_ability", "")) != "":
+			plain += " • قابلیت کارت لغو شد."
+		return plain
+	var attack: Dictionary = result.get("attack", {})
+	var actor_index := int(result.get("actor", -1))
+	var target_index := int(result.get("target", 1 - actor_index))
+	var target_name := "حریف"
+	if target_index >= 0 and target_index < match_manager.players.size():
+		target_name = match_manager.players[target_index].display_name
+	var ammo_note := ""
+	if card.uses_ammo:
+		ammo_note = "مهمات مصرف نشد" if bool(result.get("miss", false)) or bool(result.get("jammed", false)) else "مهمات مصرف شد"
+	if bool(result.get("miss", false)):
+		return "«%s» اجرا شد: خطا رفت — ۰ آسیب به %s • %s" % [card.name, target_name, ammo_note]
+	if bool(result.get("jammed", false)):
+		return "«%s» اجرا شد: سلاح گیر کرد — ۰ آسیب • %s" % [card.name, ammo_note]
+	var reaction_name := _reaction_display_name(str(result.get("reaction_card_id", "")))
+	if bool(result.get("cancelled", false)):
+		var cause := ""
+		if reaction_name != "":
+			cause = " با واکنش «%s»" % reaction_name
+		return "«%s» اجرا شد: حمله%s خنثی شد — ۰ آسیب • %s" % [card.name, cause, ammo_note]
+	if bool(result.get("executed", false)):
+		var hp_loss_exec := int(result.get("hp_loss", 0))
+		var hp_after_exec := 0
+		if target_index >= 0 and target_index < match_manager.players.size():
+			hp_after_exec = int(match_manager.players[target_index].hp)
+		var hp_before_exec := hp_after_exec + hp_loss_exec
+		return "«%s» اجرا شد: هدف حذف شد • جان %s: %s ← %s" % [card.name, target_name, UiTheme.fa_number(hp_before_exec), UiTheme.fa_number(hp_after_exec)]
+	var damage := int(result.get("damage", 0))
+	var hp_loss := int(result.get("hp_loss", 0))
+	var shield_absorbed := int(result.get("shield_absorbed", 0))
+	if card.attack_level == CardData.AttackLevel.EXECUTION and damage == 0:
+		return "«%s» اجرا شد: شرط حذف برقرار نبود — ۰ آسیب به %s • %s" % [card.name, target_name, ammo_note]
+	# First line: final damage and its actual HP effect.
+	var first := "«%s» اجرا شد: %s آسیب به %s" % [card.name, UiTheme.fa_number(damage), target_name]
+	if damage > 0 and shield_absorbed > 0:
+		if hp_loss > 0:
+			first += " • %s از سپر جذب شد" % UiTheme.fa_number(shield_absorbed)
+		else:
+			first += " • همه توسط سپر جذب شد، جان بدون تغییر"
+	if hp_loss > 0 and target_index >= 0 and target_index < match_manager.players.size():
+		var hp_after := int(match_manager.players[target_index].hp)
+		var hp_before := hp_after + hp_loss
+		first += " • جان: %s ← %s" % [UiTheme.fa_number(hp_before), UiTheme.fa_number(hp_after)]
+	elif damage > 0 and shield_absorbed == 0 and hp_loss == 0:
+		first += " • جان بدون تغییر"
+	# Second line: exactly why damage was reduced, plus the ammo cost.
+	var causes: Array[String] = []
+	var reaction_reduction := int(attack.get("reaction_reduction", 0))
+	if reaction_reduction > 0:
+		var reaction_label := reaction_name if reaction_name != "" else "واکنش حریف"
+		causes.append("«%s»: کاهش %s واحد" % [reaction_label, UiTheme.fa_number(reaction_reduction)])
+	var covered_reduction := int(attack.get("covered_reduction", 0))
+	if covered_reduction > 0:
+		causes.append("پوشش هدف: کاهش %s واحد" % UiTheme.fa_number(covered_reduction))
+	var equipment_reduction := int(attack.get("equipment_reduction", 0))
+	if equipment_reduction > 0:
+		causes.append("تجهیزات مدافع: کاهش %s واحد" % UiTheme.fa_number(equipment_reduction))
+	var attacker_penalty := int(attack.get("attacker_penalty", 0))
+	if attacker_penalty > 0:
+		causes.append("ضعف حمله: %s واحد" % UiTheme.fa_number(attacker_penalty))
+	var second := " • ".join(causes)
+	if ammo_note != "":
+		second = (second + " • " + ammo_note) if second != "" else ammo_note
+	if str(result.get("cancel_ability", "")) != "":
+		second = (second + " • قابلیت کارت لغو شد") if second != "" else "قابلیت کارت لغو شد"
+	if second != "":
+		return first + "\n" + second
+	return first
+
+func _append_counterattack_feedback(info: Dictionary) -> void:
+	if _last_result_feedback == "":
+		return
+	var counter: Dictionary = info.get("counterattack", {})
+	var damage := int(counter.get("damage", 0))
+	if damage <= 0:
+		return
+	var responder_index := int(info.get("responder", -1))
+	var attacker_index := int(info.get("active_player", -1))
+	var attacker_name := "مهاجم"
+	if attacker_index >= 0 and attacker_index < match_manager.players.size():
+		attacker_name = match_manager.players[attacker_index].display_name
+	var reaction_name := _reaction_display_name(str(info.get("reaction_card_id", "")))
+	if reaction_name == "":
+		reaction_name = "ضدحمله"
+	var note := "«%s»: %s آسیب به %s" % [reaction_name, UiTheme.fa_number(damage), attacker_name]
+	var hp_loss := int(counter.get("hp_loss", 0))
+	var shield_absorbed := int(counter.get("shield_absorbed", 0))
+	if shield_absorbed > 0 and hp_loss == 0:
+		note += " • همه جذب سپر شد"
+	elif hp_loss > 0:
+		note += " • جان: %s ← %s" % [UiTheme.fa_number(int(counter.get("hp_before", 0))), UiTheme.fa_number(int(counter.get("hp_after", 0)))]
+	if _last_result_feedback.contains("\n"):
+		_last_result_feedback += " • " + note
+	else:
+		_last_result_feedback += "\n" + note
+	_show_action_feedback(_last_result_feedback)
 
 func _show_intel(title: String, text: String) -> void:
 	_intel_title.text = title
@@ -603,12 +737,11 @@ func _run_ai_step(generation: int) -> void:
 		return
 	_ai_acting = true
 	if reaction_manager.is_window_open():
-		var reaction_result := ai.take_reaction()
-		var reaction_id := str(reaction_result.get("card_id", ""))
+		ai.take_reaction()
 		_ai_acting = false
 		_refresh()
-		if reaction_id == "" and match_manager.round_active:
-			_set_status("هوش مصنوعی واکنش نداد.")
+		# Passing is already shown by the detailed result receipt from
+		# _on_card_resolved; do not overwrite it with "AI did not react".
 		# A reaction during the human's turn leaves the human in control; a
 		# reaction during the AI's turn lets the AI continue its Main phase.
 		_schedule_ai_step()
@@ -629,7 +762,7 @@ func _run_ai_step(generation: int) -> void:
 			_set_status("هوش مصنوعی نتوانست کارت را بازی کند؛ نوبت را پایان داد.")
 	elif action_type == "end_turn" and match_manager.round_active:
 		if turn_manager.active_player_index == GameSession.human_player_index():
-			_set_status("نوبت تو — یک کارت کشید. روی کارت بزن تا بازی شود.")
+			_set_status("نوبت تو — یک کارت جدید کشیده شد. دکمهٔ «دست کارت‌ها» را بزن.")
 		else:
 			_set_status("نوبت هوش مصنوعی — در حال تصمیم‌گیری...")
 	_schedule_ai_step()
@@ -770,9 +903,11 @@ func _build_tactical_view() -> void:
 	_visual_ui.add_child(_vis_event_text)
 
 	# Golden action toast above the bottom action dock.
-	_vis_status_label = _make_visual_label("", 20, Color(1.0, 0.86, 0.56, 0.98), true)
+	_vis_status_label = _make_visual_label("", 18, Color(1.0, 0.89, 0.62, 0.99), true)
 	_vis_status_label.name = "ActionToast"
 	_vis_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_vis_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vis_status_label.max_lines_visible = 2
 	_vis_status_label.add_theme_color_override("font_outline_color", Color(0.01, 0.025, 0.045, 0.95))
 	_vis_status_label.add_theme_constant_override("outline_size", 6)
 	_visual_ui.add_child(_vis_status_label)
@@ -980,8 +1115,8 @@ func _layout_tactical_view() -> void:
 	_vis_center_box.size = Vector2(center_w - 4.0, 103.0)
 
 	# One toast line above the dock; pressure warning only when active.
-	_vis_status_label.position = Vector2(w * 0.5 - 325.0, dock_top - 42.0)
-	_vis_status_label.size = Vector2(650.0, 32.0)
+	_vis_status_label.position = Vector2(w * 0.5 - 325.0, dock_top - 86.0)
+	_vis_status_label.size = Vector2(650.0, 52.0)
 	_vis_event_text.position = Vector2(w * 0.5 - 390.0, arena.position.y + 3.0)
 	_vis_event_text.size = Vector2(780.0, 42.0)
 	_vis_pressure_label.position = Vector2(w * 0.5 - 390.0, arena.position.y + 4.0)
