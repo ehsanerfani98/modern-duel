@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_pressure_schedule_and_lethal_pressure()
 	_test_time_limit_unequal_hp()
 	_test_tie_sudden_death_and_healing_block()
+	_test_sudden_death_stall_never_loops_forever_seed_9039()
 	await _test_pressure_ui_states()
 	await _test_surrender_rounds_and_result_flow()
 	await _test_surrender_in_ai_mode()
@@ -167,6 +168,59 @@ func _test_tie_sudden_death_and_healing_block() -> void:
 	_check(not mm.round_active and mm.phase == MatchManager.Phase.ROUND_END, "Sudden Death ends the round on first elimination")
 	_check(mm.begin_round(), "next round can begin after a Sudden Death result")
 	_check(not mm.sudden_death and mm.players[0].healing_enabled and mm.players[1].healing_enabled, "next round resets Sudden Death and re-enables healing")
+
+func _test_sudden_death_stall_never_loops_forever_seed_9039() -> void:
+	# Regression: Seed=9039 with both hands full of cards the AI will not play
+	# locked the Sudden Death round forever. Exhaustion must end it.
+	var mm := _new_match(9039)
+	var tm := TurnManager.new()
+	var cr := CombatResolver.new()
+	tm.attach(mm)
+	cr.attach(mm, tm)
+	_check(tm.begin_first_turn(), "Seed=9039 fixture starts its first turn")
+	for i in 24:
+		_check(tm.end_turn(), "Seed=9039 turn %d completes" % (i + 1))
+	_check(mm.sudden_death and mm.round_active, "Seed=9039 fixture reaches Sudden Death")
+	_check(tm.active_player_index == 0 and tm.phase == TurnManager.TurnPhase.MAIN, "Seed=9039 Sudden Death starts a normal Main turn")
+	var dead_hands := [
+		["aimed_shot", "dodge", "weapon_repair", "aimed_shot", "first_aid", "first_aid", "redirect_target", "weapon_repair"],
+		["execution", "aimed_shot", "weapon_repair", "reload", "counterattack", "dodge", "weapon_repair", "aimed_shot"],
+	]
+	for p in 2:
+		var player: PlayerState = mm.players[p]
+		_set_hand(player, dead_hands[p])
+		player.hp = 6
+		player.energy = 3
+		player.ammo = PlayerState.MAGAZINE_CAPACITY
+		player.weapon_state = PlayerState.WeaponState.HEALTHY
+		player.statuses.clear()
+		player.shield = 0
+		player.deck_pile.clear()
+		player.discard_pile.clear()
+		var deck_count := 2 if p == 0 else 8
+		var discard_count := 20 if p == 0 else 14
+		for j in deck_count:
+			player.deck_pile.append(CardDB.get_by_id("dodge"))
+		for j in discard_count:
+			player.discard_pile.append(CardDB.get_by_id("dodge"))
+	var ais: Array[SimpleAI] = [SimpleAI.new(0), SimpleAI.new(1)]
+	for p in 2:
+		ais[p].setup(p, mm, tm, cr)
+	var guard := 0
+	while mm.round_active and guard < 100:
+		guard += 1
+		var active := tm.active_player_index
+		_check(active >= 0 and active < 2, "Seed=9039 turn %d has a valid active player" % guard)
+		if active < 0 or active >= 2:
+			break
+		_check(str(ais[active].choose_action().get("type", "")) == "end_turn", "Seed=9039 active AI only ends its dead turn (step %d)" % guard)
+		if not tm.end_turn():
+			break
+	_check(not mm.round_active, "Seed=9039 Sudden Death stall ends the round")
+	_check(guard < 100, "Seed=9039 round ends in a bounded number of turns (turns=%d)" % guard)
+	_check(mm.last_round_winner_id != "", "Seed=9039 stall still produces a round winner")
+	_check(mm.last_round_reason == MatchManager.RoundEndReason.HP_ZERO, "Seed=9039 exhaustion ends Sudden Death by HP_ZERO")
+	_check(mm.phase == MatchManager.Phase.ROUND_END, "Seed=9039 stalled round reaches ROUND_END")
 
 # ---------------- UI: pressure warning and sudden-death indicator ----------------
 

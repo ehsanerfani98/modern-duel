@@ -12,6 +12,9 @@ const ROUNDS_TO_WIN := 2
 const TURNS_PER_PLAYER_LIMIT := 12
 ## Pressure starts after the 8th turn of a player; damage begins from turn 9.
 const PRESSURE_AFTER_TURN := 8
+## In Sudden Death, exhaustion starts after this many completed turns
+## (two full turns per player) so a stalled round can never continue forever.
+const SUDDEN_DEATH_GRACE_TURNS := 4
 
 const ROUND_END_LABELS := {
 	RoundEndReason.NONE: "",
@@ -41,6 +44,7 @@ var starting_player_index := 0
 var master_decks: Array = []
 var round_active := false
 var sudden_death := false
+var sudden_death_turns := 0
 var turn_counts: Array[int] = [0, 0]
 var last_round_winner_id := ""
 var last_round_reason: RoundEndReason = RoundEndReason.NONE
@@ -60,6 +64,7 @@ func setup(seed_value: int = -1, player_names: Array = ["بازیکن ۱", "با
 	master_decks = []
 	round_active = false
 	sudden_death = false
+	sudden_death_turns = 0
 	turn_counts = [0, 0]
 	last_round_winner_id = ""
 	last_round_reason = RoundEndReason.NONE
@@ -112,6 +117,7 @@ func begin_round() -> bool:
 	starting_player_index = starting_player_for_round(round_number)
 	turn_counts = [0, 0]
 	sudden_death = false
+	sudden_death_turns = 0
 	round_active = true
 	last_round_winner_id = ""
 	last_round_reason = RoundEndReason.NONE
@@ -148,6 +154,19 @@ func complete_turn(player_index: int) -> bool:
 	turn_counts[player_index] += 1
 	var completed := turn_counts[player_index]
 	if sudden_death:
+		sudden_death_turns += 1
+		var exhaustion := sudden_death_damage_for(sudden_death_turns)
+		if exhaustion > 0:
+			var sd_loss := players[player_index].take_damage(exhaustion)
+			_log(
+				"pressure",
+				"فرسایش مرحله ناگهانی: %s %d آسیب گرفت" % [players[player_index].display_name, sd_loss],
+				"system",
+				false,
+				{"player": player_index, "damage": sd_loss, "sudden_death": true}
+			)
+			if _finish_if_defeated(RoundEndReason.HP_ZERO):
+				return true
 		return false
 	if completed > PRESSURE_AFTER_TURN:
 		var damage := pressure_damage_for(completed)
@@ -168,6 +187,9 @@ func complete_turn(player_index: int) -> bool:
 
 static func pressure_damage_for(turn_number: int) -> int:
 	return maxi(0, turn_number - PRESSURE_AFTER_TURN)
+
+static func sudden_death_damage_for(turn_number: int) -> int:
+	return maxi(0, turn_number - SUDDEN_DEATH_GRACE_TURNS)
 
 func is_pressure_active_for(player_index: int) -> bool:
 	return turn_counts[player_index] >= PRESSURE_AFTER_TURN
@@ -253,6 +275,7 @@ func _resolve_time_limit() -> void:
 
 func _enter_sudden_death() -> void:
 	sudden_death = true
+	sudden_death_turns = 0
 	for player in players:
 		player.healing_enabled = false
 	_log("sudden_death", "تساوی! مرحله Sudden Death شروع شد؛ بازیابی جان غیرفعال است.", "system")
